@@ -9,5 +9,5 @@
                                                 со статической GitHub Pages.
    Функция отдаёт CORS, поэтому GitHub Pages может обращаться к ней напрямую. */
 window.HH_CONFIG = {
-  aiProxyUrl: ''
+  aiProxyUrl: 'https://happyholidays-leonid4d.netlify.app/api/chat'
 };
