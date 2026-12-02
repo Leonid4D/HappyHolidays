@@ -12,3 +12,6 @@ node_modules/
 # служебное
 .DS_Store
 Thumbs.db
+
+# локальная привязка Netlify CLI (site id, не коммитим)
+.netlify/
