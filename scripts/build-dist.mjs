@@ -8,12 +8,6 @@ const root = process.cwd();
 const dist = path.join(root, 'dist');
 
 const FILES = [
-  'index.html',
-  'novy-god.html',
-  'den-rozhdeniya.html',
-  '23-fevralya.html',
-  'privacy.html',
-  '404.html',
   'favicon.svg',
   'site.webmanifest',
   'robots.txt',
@@ -22,10 +16,16 @@ const FILES = [
   'netlify.toml'
 ];
 
+/* Все страницы .html из корня — чтобы новые праздники не забывались
+   при добавлении (раньше список был фиксированным и страницы не попадали в деплой). */
+const pages = fs.readdirSync(root)
+  .filter((name) => name.endsWith('.html'))
+  .sort();
+
 fs.rmSync(dist, { recursive: true, force: true });
 fs.mkdirSync(dist, { recursive: true });
 
-for (const file of FILES) {
+for (const file of [...FILES, ...pages]) {
   const from = path.join(root, file);
   if (fs.existsSync(from)) fs.copyFileSync(from, path.join(dist, file));
 }
