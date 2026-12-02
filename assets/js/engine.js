@@ -156,6 +156,17 @@
           if (vibe && vibe.kinds.indexOf(idea.kind) >= 0) score += 1.2;
         });
 
+        var feedback = answers.feedback || {};
+        (feedback.likeTags || []).forEach(function (tag) {
+          if (idea.tags.indexOf(tag) >= 0) score += 2.2;
+        });
+        (feedback.dislikeTags || []).forEach(function (tag) {
+          if (idea.tags.indexOf(tag) >= 0) score -= 3.2;
+        });
+        (feedback.likeKinds || []).forEach(function (kind) {
+          if (idea.kind === kind) score += 1.8;
+        });
+
         if (band === budget) score += 0.25;
         score += rand() * 0.7;
 
@@ -248,6 +259,18 @@
           var vibe = HH.VIBE_BY_ID[vibeId];
           if (vibe && vibe.kinds.indexOf(idea.kind) >= 0) score += 1.2;
         });
+
+        var feedback = answers.feedback || {};
+        (feedback.likeTags || []).forEach(function (tag) {
+          if (idea.tags.indexOf(tag) >= 0) score += 2.2;
+        });
+        (feedback.dislikeTags || []).forEach(function (tag) {
+          if (idea.tags.indexOf(tag) >= 0) score -= 3.2;
+        });
+        (feedback.likeKinds || []).forEach(function (kind) {
+          if (idea.kind === kind) score += 1.8;
+        });
+
         score += rand();
         rows.push({ idea: idea, score: score, idx: idx });
       });

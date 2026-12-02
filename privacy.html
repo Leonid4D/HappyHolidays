@@ -65,7 +65,7 @@
       <p>Если ИИ-режим включён на этом сервере, ваш запрос (праздник, кому подарок, возраст, увлечения, бюджет, заметки) отправляется в API DeepSeek с сервера, а ключ хранится в переменной окружения и в браузер не попадает. Если вы ввели свой личный ключ, запрос уходит напрямую в api.deepseek.com. Обработка данных на стороне DeepSeek регулируется их политикой конфиденциальности.</p>
 
       <h2>Лимит запросов</h2>
-      <p>Для ИИ действует лимит 5 запросов в сутки на посетителя. Он считается на сервере по хешу IP-адреса за календарные сутки UTC; сам IP не хранится. Демо-режим (локальная база идей) лимита не имеет.</p>
+      <p>Для ИИ действует лимит 5 запросов в сутки на человека. Он считается на сервере по анонимному идентификатору браузера (случайная строка в localStorage, сам идентификатор не содержит данных о вас) и хешу IP-адреса за календарные сутки UTC; IP-адрес не хранится. Ссылка-приглашение с меткой <code>?ref=…</code> даёт по одному дополнительному запросу в сутки приглашённому и пригласившему. Демо-режим (локальная база идей) лимита не имеет.</p>
 
       <h2>Как удалить свои данные</h2>
       <p>Очистите данные сайта в настройках браузера — это удалит язык, настройки ИИ и сохранённые идеи. Серверная статистика хранит только числа и не позволяет восстановить, кто именно заходил.</p>
@@ -96,7 +96,7 @@
       <p>When AI mode is enabled on this server, your brief (holiday, recipient, age, interests, budget, notes) is sent to the DeepSeek API from the server, and the key stays in an environment variable — it never reaches the browser. If you enter your own key, the request goes directly to api.deepseek.com. DeepSeek’s handling of data is governed by their privacy policy.</p>
 
       <h2>Request limits</h2>
-      <p>AI is limited to 5 requests per visitor per day. The counter lives on the server, keyed by a hash of the IP address for a UTC day; the raw IP is not stored. Demo mode (local idea library) has no limit.</p>
+      <p>AI is limited to 5 requests per visitor per day. The counter lives on the server and is keyed by an anonymous browser identifier (a random string in localStorage that contains no personal data) plus a hash of the IP address for a UTC day; the raw IP is not stored. An invite link with a <code>?ref=…</code> tag gives one extra daily request to both the invited person and the inviter. Demo mode (local idea library) has no limit.</p>
 
       <h2>Deleting your data</h2>
       <p>Clear this site’s data in your browser settings to remove the language, AI settings and saved ideas. Server statistics contain only numbers and cannot be traced back to a person.</p>

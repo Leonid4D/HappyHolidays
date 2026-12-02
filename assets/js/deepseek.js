@@ -79,6 +79,33 @@
     return error;
   }
 
+  /* Анонимный id браузера: лимит считается на человека, а не на общий IP.
+     Хранится только в localStorage, сервер видит лишь его хеш. */
+  function clientId() {
+    try {
+      var id = localStorage.getItem('hh.cid');
+      if (!id || !/^[a-z0-9]{8,32}$/.test(id)) {
+        id = '';
+        var chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+        for (var i = 0; i < 16; i += 1) id += chars.charAt(Math.floor(Math.random() * chars.length));
+        localStorage.setItem('hh.cid', id);
+      }
+      return id;
+    } catch (error) {
+      return '';
+    }
+  }
+
+  /* Метка приглашения из ссылки ?ref=… — даёт по +1 запросу в сутки. */
+  function refId() {
+    try {
+      var ref = new URLSearchParams(location.search).get('ref') || '';
+      return /^[a-z0-9]{8,32}$/.test(ref) ? ref : '';
+    } catch (error) {
+      return '';
+    }
+  }
+
   /* --------------------------------------------------------------- лимит */
   function todayKey() {
     var now = new Date();
@@ -196,7 +223,8 @@
     }
     var controller = new AbortController();
     var timer = setTimeout(function () { controller.abort(); }, 8000);
-    return fetch(url + (url.indexOf('?') >= 0 ? '&' : '?') + 'health=1', {
+    return fetch(url + (url.indexOf('?') >= 0 ? '&' : '?') + 'health=1&cid=' +
+      encodeURIComponent(clientId()) + '&ref=' + encodeURIComponent(refId()), {
       method: 'GET',
       signal: controller.signal
     }).then(function (response) {
@@ -240,7 +268,7 @@
         return fetchJson(proxyUrl(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: payload
+          body: Object.assign({}, payload, { client: clientId(), ref: refId() })
         }, 120000);
       }
       if (settings.key) {
@@ -344,6 +372,13 @@
     var budget = HH.BUDGET_LABEL(answers.budget);
     var vibes = answers.vibes.map(function (id) { return HH.tr(HH.VIBE_BY_ID[id].label); }).join(', ') || '—';
     var ru = lang === 'ru';
+    var feedback = answers.feedback || {};
+    var liked = (feedback.likeTags || []).map(function (tag) { return HH.tr(HH.TAGS[tag]); }).filter(Boolean);
+    var disliked = (feedback.dislikeTags || []).map(function (tag) { return HH.tr(HH.TAGS[tag]); }).filter(Boolean);
+    var feedbackLine = '';
+    if (liked.length) feedbackLine += ru ? ' Понравились прошлые идеи про: ' + liked.slice(0, 5).join(', ') + '.' : ' The user liked ideas about: ' + liked.slice(0, 5).join(', ') + '.';
+    if (disliked.length) feedbackLine += ru ? ' Не зашли идеи про: ' + disliked.slice(0, 5).join(', ') + ' — не предлагай похожее.' : ' They rejected ideas about: ' + disliked.slice(0, 5).join(', ') + ' — avoid similar ones.';
+    var clarify = answers.clarify ? (ru ? ' Уточнение от человека: ' + answers.clarify + '.' : ' Clarification from the person: ' + answers.clarify + '.') : '';
     var system = ru
       ? 'Ты — HappyHolidays, спокойный и конкретный помощник по подбору подарков. Не используй военную и армейскую символику и риторику. Пиши по-русски, коротко и по делу, без эмодзи и без воды. Отвечай только валидным JSON.'
       : 'You are HappyHolidays, a calm, concrete gift-ideas assistant. Never use military or army imagery and rhetoric. Write in English, concretely, no emoji, no filler. Reply with valid JSON only.';
@@ -352,12 +387,14 @@
         (answers.name ? ', имя ' + answers.name : '') + '. Возраст: ' + age +
         '. Увлечения: ' + (interestsLabel(answers) || '—') +
         '. Бюджет: ' + budget + '. Важно: ' + vibes + '. Дополнительно: ' + (answers.notes || '—') +
-        '. Подбери 6 подарков. Учитывай бюджет и увлечения. Не повторяй банальности вроде сертификата в магазин и носков. Верни JSON: {"intro":"1–2 предложения приветствия с учётом человека","ideas":[{"title":"конкретное название подарка","price":"ориентировочная цена в рублях строкой","kind":"thing|experience|diy|subscription|together","why":"1–2 предложения, почему именно этому человеку","tip":"как персонализировать подарок"}]}'
+        '.' + feedbackLine + clarify +
+        ' Подбери 6 подарков. Учитывай бюджет и увлечения. Не повторяй банальности вроде сертификата в магазин и носков. Верни JSON: {"intro":"1–2 предложения приветствия с учётом человека","ideas":[{"title":"конкретное название подарка","price":"ориентировочная цена в рублях строкой","kind":"thing|experience|diy|subscription|together","why":"1–2 предложения, почему именно этому человеку","tip":"как персонализировать подарок"}]}'
       : 'Holiday: ' + HH.tr(holiday.name) + '. Recipient: ' + whoLabel(answers, holidayId) +
         (answers.name ? ', name ' + answers.name : '') + '. Age: ' + age +
         '. Interests: ' + (interestsLabel(answers) || '—') +
         '. Budget: ' + budget + '. What matters: ' + vibes + '. Extra notes: ' + (answers.notes || '—') +
-        '. Suggest 6 gifts. Respect the budget and interests. Avoid clichés like shop vouchers or socks. Return JSON: {"intro":"1–2 sentence greeting that shows you listened","ideas":[{"title":"a concrete gift","price":"rough price in roubles as a string","kind":"thing|experience|diy|subscription|together","why":"1–2 sentences why it fits this person","tip":"how to personalise it"}]}';
+        '.' + feedbackLine + clarify +
+        ' Suggest 6 gifts. Respect the budget and interests. Avoid clichés like shop vouchers or socks. Return JSON: {"intro":"1–2 sentence greeting that shows you listened","ideas":[{"title":"a concrete gift","price":"rough price in roubles as a string","kind":"thing|experience|diy|subscription|together","why":"1–2 sentences why it fits this person","tip":"how to personalise it"}]}';
     return [
       { role: 'system', content: system },
       { role: 'user', content: user }
@@ -379,7 +416,9 @@
             messages: messages,
             temperature: options.temperature || 1.1,
             max_tokens: options.maxTokens || 700,
-            stream: true
+            stream: true,
+            client: clientId(),
+            ref: refId()
           })
         });
       }
@@ -459,6 +498,7 @@
     save: persist,
     quota: quotaState,
     probe: probeProxy,
+    clientId: clientId,
     proxyState: function () { return proxyState; },
     limit: DAILY_LIMIT,
 
@@ -491,6 +531,26 @@
         var list = normalizeIdeas(payload, answers, lang, holidayId);
         if (!list) throw err('parse', 'parse');
         return { intro: payload.intro ? String(payload.intro) : '', ideas: list, lang: lang };
+      });
+    },
+
+    /* Один уточняющий вопрос перед подборкой. Стоит один запрос лимита. */
+    clarify: function (answers, holidayId) {
+      var lang = HH.lang();
+      var messages = promptFor(answers, holidayId, lang);
+      var ask = lang === 'ru'
+        ? 'Контекст уже собран. Задай ОДИН короткий уточняющий вопрос, который заметно повысит точность подарка (например, про образ жизни, что у человека уже есть или формат сюрприза), и предложи ровно 3 коротких варианта ответа. Верни JSON: {"question":"...","options":["...","...","..."]}'
+        : 'Context is collected. Ask ONE short clarifying question that noticeably improves the gift (lifestyle, things they already own, or the kind of surprise), and offer exactly 3 short answers. Return JSON: {"question":"...","options":["...","...","..."]}';
+      return modelRequest([
+        messages[0],
+        { role: 'user', content: messages[1].content + '\n\n' + ask }
+      ], { json: true, temperature: 0.9, maxTokens: 500 }).then(function (data) {
+        var payload = extractJson(contentOf(data));
+        if (!payload || !payload.question) throw err('parse', 'parse');
+        var options = Array.isArray(payload.options)
+          ? payload.options.map(function (option) { return String(option).slice(0, 90); }).filter(Boolean).slice(0, 4)
+          : [];
+        return { question: String(payload.question).slice(0, 220), options: options };
       });
     },
 

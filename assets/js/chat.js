@@ -22,8 +22,45 @@
   function emptyAnswers() {
     return {
       who: null, name: '', age: null, interests: [], customInterest: '',
-      budget: null, vibes: [], notes: ''
+      budget: null, vibes: [], notes: '', clarify: '', feedback: null
     };
+  }
+
+  /* Обратная связь по идеям (лайки/дизлайки) живёт в браузере и влияет
+     на следующие подборки: и в демо-движке, и в промпте ИИ. */
+  var FEEDBACK_KEY = 'hh.feedback';
+
+  function loadFeedback() {
+    var empty = { likeTags: [], dislikeTags: [], likeKinds: [] };
+    try {
+      var parsed = JSON.parse(localStorage.getItem(FEEDBACK_KEY) || 'null');
+      if (!parsed) return empty;
+      var clean = function (list, max) {
+        return Array.isArray(list) ? list.filter(function (v) { return typeof v === 'string'; }).slice(0, max) : [];
+      };
+      return {
+        likeTags: clean(parsed.likeTags, 10),
+        dislikeTags: clean(parsed.dislikeTags, 10),
+        likeKinds: clean(parsed.likeKinds, 6)
+      };
+    } catch (error) {
+      return empty;
+    }
+  }
+
+  function saveFeedback() {
+    try { localStorage.setItem(FEEDBACK_KEY, JSON.stringify(state.feedback)); } catch (error) { /* ignore */ }
+  }
+
+  function addUnique(list, value, max) {
+    if (!value || list.indexOf(value) >= 0) return;
+    list.unshift(value);
+    if (list.length > max) list.pop();
+  }
+
+  function removeValue(list, value) {
+    var index = list.indexOf(value);
+    if (index >= 0) list.splice(index, 1);
   }
 
   function whoOption(id) {
@@ -159,7 +196,9 @@
 
   function shareIdea(idea) {
     var text = HH.t('shareText', { title: HH.tr(idea.t) });
-    var url = location.href.split('#')[0];
+    var ref = HH.ai && HH.ai.clientId ? HH.ai.clientId() : '';
+    var base = location.href.split('#')[0].split('?')[0];
+    var url = ref ? base + '?ref=' + encodeURIComponent(ref) : base;
 
     function copyFallback() {
       HH.copy(text + ' ' + url).then(function () {
@@ -184,8 +223,16 @@
     if (state.busy) return;
     var quota = HH.ai.quota();
     var useApi = HH.ai.settings().mode !== 'demo' && quota.source !== 'demo' && quota.remaining > 0;
+    var current = state.ideas && state.ideas[index];
     var exclude = (state.ideas || []).map(function (idea) { return HH.tr(idea.t); });
     if (button) button.disabled = true;
+
+    /* «Не зашло» — это ещё и сигнал для следующих подборок. */
+    if (current) {
+      (current.tags || []).forEach(function (tag) { addUnique(state.feedback.dislikeTags, tag, 10); });
+      saveFeedback();
+    }
+    track('idea_disliked', { kind: current ? current.kind : 'unknown' });
 
     var promise;
     if (useApi) {
@@ -344,9 +391,97 @@
   function nextFrom(stepKey, userText) {
     if (userText !== null && userText !== undefined) push({ from: 'user', text: userText });
     if (state.step >= HH.TOTAL_STEPS - 1) {
-      startGeneration();
+      maybeClarify();
     } else {
       goStep(state.step + 1);
+    }
+  }
+
+  /* Уточняющий вопрос от модели: один запрос, только если хватает лимита
+     и включён ИИ. Ответ попадает в промпт финальной подборки. */
+  function maybeClarify() {
+    if (state.clarified) {
+      startGeneration();
+      return;
+    }
+    var quota = HH.ai.quota();
+    var canApi = HH.ai.settings().mode !== 'demo' && quota.source !== 'demo' && quota.remaining >= 2;
+    if (!canApi) {
+      startGeneration();
+      return;
+    }
+    state.phase = 'clarify';
+    state.busy = true;
+    renderProgress();
+    dom.clear(els.step);
+    var fresh = thinkingNode();
+    fresh.label.textContent = HH.t('thinkingApi');
+    els.log.appendChild(fresh.node);
+    scrollToNode(fresh.node);
+
+    HH.ai.clarify(state.answers, holiday.id).then(function (data) {
+      if (fresh.node.parentNode) fresh.node.parentNode.removeChild(fresh.node);
+      state.busy = false;
+      if (!data || !data.question) {
+        startGeneration();
+        return;
+      }
+      state.clarifyData = data;
+      push({ from: 'bot', type: 'question', text: data.question, sub: HH.T.clarifyLabel });
+      renderClarifyWidget();
+    }).catch(function (error) {
+      if (fresh.node.parentNode) fresh.node.parentNode.removeChild(fresh.node);
+      state.busy = false;
+      track('ai_error', { kind: (error && error.kind) || 'clarify' });
+      startGeneration();
+    });
+  }
+
+  function renderClarifyWidget() {
+    var data = state.clarifyData || { options: [] };
+    var wrap = dom.el('div', 'widget');
+    var body = dom.el('div', 'widget__body');
+
+    var chipsWrap = dom.el('div', 'chips');
+    (data.options || []).forEach(function (option) {
+      var chip = dom.el('button', 'chip', { type: 'button' });
+      chip.textContent = option;
+      chip.addEventListener('click', function () { finish(option); });
+      chipsWrap.appendChild(chip);
+    });
+    if (chipsWrap.children.length) body.appendChild(chipsWrap);
+
+    var custom = field('clarifyOwn', '');
+    custom.input.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        finish(custom.input.value.trim());
+      }
+    });
+    body.appendChild(custom.wrap);
+
+    var foot = dom.el('div', 'widget__foot');
+    var skip = dom.el('button', 'linkbtn', { type: 'button', text: HH.t('clarifySkip') });
+    skip.addEventListener('click', function () { finish(''); });
+    foot.appendChild(skip);
+    var next = dom.el('button', 'btn btn--primary', { type: 'button' });
+    next.innerHTML = '<span>' + HH.t('next') + '</span>' + dom.icon('right');
+    next.addEventListener('click', function () { finish(custom.input.value.trim()); });
+    foot.appendChild(next);
+    body.appendChild(foot);
+    wrap.appendChild(body);
+
+    renderProgress();
+    dom.clear(els.step);
+    els.step.appendChild(wrap);
+    scrollToNode(wrap);
+
+    function finish(answer) {
+      state.answers.clarify = answer || '';
+      state.clarified = true;
+      if (answer) push({ from: 'user', text: answer });
+      else track('clarify_skipped');
+      startGeneration();
     }
   }
 
@@ -814,6 +949,32 @@
     });
     actions.appendChild(save);
 
+    /* Лайк: теги и тип идеи запоминаются и усиливают похожие в следующий раз. */
+    var like = dom.el('button', 'linkbtn idea__like', { type: 'button' });
+    var liked = (idea.tags || []).some(function (tag) {
+      return state.feedback.likeTags.indexOf(tag) >= 0;
+    });
+    function renderLike() {
+      like.innerHTML = dom.icon('like') +
+        '<span>' + HH.t(liked ? 'likedIdea' : 'likeIdea') + '</span>';
+      like.setAttribute('aria-pressed', liked ? 'true' : 'false');
+      like.classList.toggle('is-on', liked);
+    }
+    renderLike();
+    like.addEventListener('click', function () {
+      liked = !liked;
+      (idea.tags || []).forEach(function (tag) {
+        if (liked) addUnique(state.feedback.likeTags, tag, 10);
+        else removeValue(state.feedback.likeTags, tag);
+      });
+      if (liked) addUnique(state.feedback.likeKinds, idea.kind, 6);
+      else removeValue(state.feedback.likeKinds, idea.kind);
+      saveFeedback();
+      renderLike();
+      track(liked ? 'idea_liked' : 'idea_unliked', { kind: idea.kind });
+    });
+    actions.appendChild(like);
+
     /* Где купить — поиск по названию идеи, без партнёрских ссылок. */
     var query = encodeURIComponent(HH.tr(idea.t) + ' купить');
     var buy = dom.el('details', 'idea__buy');
@@ -1067,6 +1228,7 @@
       step: 0,
       phase: 'steps',
       answers: emptyAnswers(),
+      feedback: loadFeedback(),
       log: [],
       nodes: [],
       asked: {},
@@ -1076,8 +1238,11 @@
       ideasSource: null,
       ideasLogIndex: 0,
       seed: Math.floor(Date.now() % 9973),
-      busy: false
+      busy: false,
+      clarified: false,
+      clarifyData: null
     };
+    state.answers.feedback = state.feedback;
     dom.clear(els.log);
     if (els.followup) els.followup.hidden = true;
     push({ from: 'bot', text: null, key: 'intro', fn: function () { return HH.tr(holiday.intro); } });
@@ -1109,6 +1274,7 @@
       renderFollowup();
     }
     if (phase === 'steps') renderWidget();
+    else if (phase === 'clarify') renderClarifyWidget();
     else if (phase === 'results') {
       var followupLabel = dom.qs('.followup__label');
       if (followupLabel) followupLabel.textContent = HH.t('followupTitle');

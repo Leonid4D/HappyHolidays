@@ -528,6 +528,18 @@ a { color: inherit; text-decoration: none; }
   box-shadow: none;
 }
 
+/* Блок идей — это не пузырь сообщения: темы не должны красить его
+   бумагой/стеклом, иначе светлый текст оказывается на светлом фоне.
+   Специфичность выше, чем у `.theme-*.msg--bot .msg__bubble`. */
+.theme .log .msg--bot .msg__bubble--wide {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--ink);
+}
+
 /* ------------------------------------------------------------ «думает» */
 .msg--thinking .msg__bubble {
   display: inline-flex;

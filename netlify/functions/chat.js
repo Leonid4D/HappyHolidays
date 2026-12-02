@@ -163,10 +163,10 @@ function rateLimited(ip) {
   return entry.count > RATE_LIMIT;
 }
 
-function quotaHeaders(remaining, reset) {
+function quotaHeaders(remaining, reset, limit) {
   return {
     'X-HH-Remaining': String(Math.max(0, remaining)),
-    'X-HH-Limit': String(DAILY_LIMIT),
+    'X-HH-Limit': String(limit || DAILY_LIMIT),
     'X-HH-Reset': String(reset)
   };
 }
@@ -195,6 +195,46 @@ function looksLikeHappyHolidays(messages) {
   return /HappyHolidays/i.test(system.content);
 }
 
+/* ------------------------------------------------- квоты и приглашения */
+const CLIENT_RE = /^[a-z0-9]{8,32}$/;
+
+function cleanClient(value) {
+  const client = String(value || '').trim().toLowerCase();
+  return CLIENT_RE.test(client) ? client : '';
+}
+
+function quotaIdentity(ip, client) {
+  return client ? ip + '|' + client : ip;
+}
+
+async function readBonus(client) {
+  if (!client) return 0;
+  const key = hashCode(client);
+  const invited = (await storeGet(`bonus:${dayKey()}:invited:${key}`)) ? 1 : 0;
+  const invite = (await storeGet(`bonus:${dayKey()}:invite:${key}`)) ? 1 : 0;
+  return invited + invite;
+}
+
+async function grantBonus(client, kind) {
+  if (!client) return;
+  const key = `bonus:${dayKey()}:${kind}:${hashCode(client)}`;
+  if (!(await storeGet(key))) await storeSet(key, 1);
+}
+
+/* Алерт в Telegram, если заданы TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID. */
+async function notify(text) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chat = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chat) return;
+  try {
+    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chat, text: String(text).slice(0, 400), disable_web_page_preview: true })
+    });
+  } catch (error) { /* алерт не должен ломать ответ */ }
+}
+
 /* ---------------------------------------------------------------- handler */
 export default async (request) => {
   if (request.method === 'OPTIONS') {
@@ -204,21 +244,32 @@ export default async (request) => {
   const ip = request.headers.get('x-nf-client-connection-ip') ||
     (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() ||
     'unknown';
+  const url = new URL(request.url);
 
   const reset = nextReset();
 
   /* Проверка сервера и остатка лимита (не тратит запрос). */
   if (request.method === 'GET') {
-    const used = await readUsage(ip);
+    const client = cleanClient(url.searchParams.get('cid'));
+    const ref = cleanClient(url.searchParams.get('ref'));
+    if (ref && ref !== client) {
+      await grantBonus(client, 'invited');
+      await grantBonus(ref, 'invite');
+    }
+    const identity = quotaIdentity(ip, client);
+    const used = await readUsage(identity);
+    const bonus = await readBonus(client);
+    const limit = DAILY_LIMIT + bonus;
     return json(200, {
       ok: true,
       service: 'happyholidays',
       model: MODEL,
-      limit: DAILY_LIMIT,
+      limit,
+      bonus,
       used,
-      remaining: Math.max(0, DAILY_LIMIT - used),
+      remaining: Math.max(0, limit - used),
       reset
-    }, quotaHeaders(DAILY_LIMIT - used, reset));
+    }, quotaHeaders(limit - used, reset, limit));
   }
 
   if (request.method !== 'POST') {
@@ -231,20 +282,6 @@ export default async (request) => {
 
   if (rateLimited(ip)) {
     return json(429, { error: { message: 'Too many requests, try again in a minute' } });
-  }
-
-  /* Лимит проверяем до обращения к модели. */
-  const used = await readUsage(ip);
-  if (used >= DAILY_LIMIT) {
-    return json(429, {
-      error: {
-        message: 'Daily AI limit reached',
-        code: 'DAILY_LIMIT',
-        limit: DAILY_LIMIT,
-        remaining: 0,
-        reset
-      }
-    }, { ...quotaHeaders(0, reset), 'X-HH-Code': 'DAILY_LIMIT' });
   }
 
   let body;
@@ -278,6 +315,18 @@ export default async (request) => {
     return json(403, { error: { message: 'This endpoint serves HappyHolidays only' } });
   }
 
+  /* Лимит — на браузер (анонимный id), IP — только запасной ключ.
+     Приглашение по ссылке ?ref=… даёт по +1 запросу в сутки обоим. */
+  const client = cleanClient(body.client);
+  const ref = cleanClient(body.ref);
+  if (ref && ref !== client) {
+    await grantBonus(client, 'invited');
+    await grantBonus(ref, 'invite');
+  }
+  const identity = quotaIdentity(ip, client);
+  const bonus = await readBonus(client);
+  const effectiveLimit = DAILY_LIMIT + bonus;
+
   const wantsJson = !!(body.response_format && body.response_format.type === 'json_object');
   const wantsStream = body.stream === true;
 
@@ -285,12 +334,12 @@ export default async (request) => {
   if (!wantsStream && wantsJson) {
     const cached = await readCache(cleanMessages);
     if (cached) {
-      const used = await readUsage(ip);
+      const usedCached = await readUsage(identity);
       return new Response(cached, {
         status: 200,
         headers: {
           ...CORS,
-          ...quotaHeaders(Math.max(0, DAILY_LIMIT - used), reset),
+          ...quotaHeaders(Math.max(0, effectiveLimit - usedCached), reset, effectiveLimit),
           'Content-Type': 'application/json; charset=utf-8',
           'X-HH-Cache': 'hit',
           'Cache-Control': 'no-store'
@@ -308,8 +357,21 @@ export default async (request) => {
   };
   if (wantsJson) payload.response_format = { type: 'json_object' };
 
-  const counted = await bumpUsage(ip, 1);
-  const remaining = Math.max(0, DAILY_LIMIT - counted);
+  const usedBefore = await readUsage(identity);
+  if (usedBefore >= effectiveLimit) {
+    return json(429, {
+      error: {
+        message: 'Daily AI limit reached',
+        code: 'DAILY_LIMIT',
+        limit: effectiveLimit,
+        remaining: 0,
+        reset
+      }
+    }, { ...quotaHeaders(0, reset, effectiveLimit), 'X-HH-Code': 'DAILY_LIMIT' });
+  }
+
+  const counted = await bumpUsage(identity, 1);
+  const remaining = Math.max(0, effectiveLimit - counted);
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 110_000);
@@ -329,12 +391,13 @@ export default async (request) => {
     /* Неудачный вызов модели не должен съедать дневной лимит. */
     if (!response.ok) {
       const text = await response.text();
-      const refunded = await bumpUsage(ip, -1);
+      const refunded = await bumpUsage(identity, -1);
+      await notify(`HappyHolidays: модель вернула ${response.status} (${client || 'no-client'})`);
       return new Response(text, {
         status: response.status,
         headers: {
           ...CORS,
-          ...quotaHeaders(Math.max(0, DAILY_LIMIT - refunded), reset),
+          ...quotaHeaders(Math.max(0, effectiveLimit - refunded), reset, effectiveLimit),
           'Content-Type': 'application/json; charset=utf-8',
           'Cache-Control': 'no-store'
         }
@@ -346,7 +409,7 @@ export default async (request) => {
         status: 200,
         headers: {
           ...CORS,
-          ...quotaHeaders(remaining, reset),
+          ...quotaHeaders(remaining, reset, effectiveLimit),
           'Content-Type': 'text/event-stream; charset=utf-8',
           'X-HH-Cache': 'miss',
           'Cache-Control': 'no-store',
@@ -362,7 +425,7 @@ export default async (request) => {
       status: 200,
       headers: {
         ...CORS,
-        ...quotaHeaders(remaining, reset),
+        ...quotaHeaders(remaining, reset, effectiveLimit),
         'Content-Type': 'application/json; charset=utf-8',
         'X-HH-Cache': 'miss',
         'Cache-Control': 'no-store'
@@ -370,12 +433,13 @@ export default async (request) => {
     });
   } catch (error) {
     clearTimeout(timer);
-    await bumpUsage(ip, -1);
+    await bumpUsage(identity, -1);
     const aborted = error && error.name === 'AbortError';
-    const left = Math.max(0, DAILY_LIMIT - (await readUsage(ip)));
+    await notify(`HappyHolidays: ${aborted ? 'таймаут модели' : 'ошибка модели'} (${client || 'no-client'})`);
+    const left = Math.max(0, effectiveLimit - (await readUsage(identity)));
     return json(aborted ? 504 : 502, {
       error: { message: aborted ? 'Model timeout' : 'Upstream model unavailable' }
-    }, quotaHeaders(left, reset));
+    }, quotaHeaders(left, reset, effectiveLimit));
   }
 };
 

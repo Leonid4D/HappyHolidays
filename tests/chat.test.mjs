@@ -99,3 +99,34 @@ test('функция: здоровье, защита промпта, кэш, л�
   const afterBody = await afterFailure.json();
   assert.equal(afterBody.remaining, 5, 'ошибка модели не съедает запрос');
 });
+
+test('лимит раздельный для браузеров и бонус за приглашение', async () => {
+  globalThis.fetch = async () => jsonResponse(JSON.parse(IDEAS_BODY));
+  const { default: fn } = await import('../netlify/functions/chat.js?quota=1');
+
+  const body = { messages: [SYSTEM, { role: 'user', content: 'тест браузеров' }] };
+
+  const first = await fn(makeRequest('POST', { ...body, client: 'clientaaa111' }, '10.7.7.1'));
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get('x-hh-remaining'), '4');
+
+  const second = await fn(makeRequest('POST', { ...body, client: 'clientbbb222' }, '10.7.7.1'));
+  assert.equal(second.status, 200);
+  assert.equal(second.headers.get('x-hh-remaining'), '4', 'другой браузер — свой лимит');
+
+  function healthRequest(query, ip) {
+    return new Request('https://example.test/api/chat?' + query, {
+      method: 'GET',
+      headers: { 'x-nf-client-connection-ip': ip }
+    });
+  }
+
+  const invite = await fn(healthRequest('health=1&cid=invitedaaa111&ref=ownerbbb222', '10.7.7.3'));
+  const inviteBody = await invite.json();
+  assert.equal(inviteBody.bonus, 1, 'приглашённый получает бонус');
+  assert.equal(inviteBody.limit, 6, 'лимит увеличивается на 1');
+
+  const owner = await fn(healthRequest('health=1&cid=ownerbbb222', '10.7.7.4'));
+  const ownerBody = await owner.json();
+  assert.equal(ownerBody.bonus, 1, 'пригласивший тоже получает бонус');
+});
