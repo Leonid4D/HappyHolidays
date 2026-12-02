@@ -118,10 +118,13 @@
   }
 
   function quotaState() {
+    var settings = read();
+    if (settings.mode === 'demo') {
+      return { source: 'demo', limit: DAILY_LIMIT, remaining: DAILY_LIMIT, reset: 0 };
+    }
     if (proxyState.checked && proxyState.ok) {
       return { source: 'server', limit: proxyState.limit, remaining: proxyState.remaining, reset: proxyState.reset };
     }
-    var settings = read();
     if (settings.key) {
       return { source: 'key', limit: DAILY_LIMIT, remaining: directRemaining(), reset: 0 };
     }
