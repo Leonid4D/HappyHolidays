@@ -258,3 +258,15 @@ curl -X POST -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
 |---|---|
 | `TELEGRAM_BOT_TOKEN` | необязательно: бот для алертов об ошибках ИИ |
 | `TELEGRAM_CHAT_ID` | необязательно: чат/канал, куда присылать алерты |
+### Алерты в Telegram (включены)
+
+- `TELEGRAM_BOT_TOKEN` (secret) и `TELEGRAM_CHAT_ID` заданы в переменных Netlify.
+- Сообщение приходит при ошибке модели (4xx/5xx) или таймауте; текст содержит
+  время МСК и анонимный id браузера.
+- Анти-спам: не чаще **одного сообщения в 10 минут**; подавленные считаются
+  и указываются в следующем алерте.
+- Проверка: `GET /api/chat?alert=test&key=<STATS_KEY>` →
+  `{"ok":true,"telegram":{"delivered":true}}` (второй вызов в течение 10 минут
+  вернёт `"reason":"throttled"`).
+- Если токен утечёт — перевыпустить у @BotFather командой `/revoke` и заменить
+  переменную в Netlify.

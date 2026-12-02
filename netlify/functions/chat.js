@@ -221,18 +221,53 @@ async function grantBonus(client, kind) {
   if (!(await storeGet(key))) await storeSet(key, 1);
 }
 
-/* Алерт в Telegram, если заданы TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID. */
+/* Алерт в Telegram, если заданы TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID.
+   Анти-спам: не чаще одного сообщения в 10 минут, подавленные считаются
+   и сообщаются следующим алертом. Возвращает результат для тестового эндпоинта. */
+const ALERT_WINDOW_MS = 10 * 60 * 1000;
+
 async function notify(text) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chat = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chat) return;
+  if (!token || !chat) return { delivered: false, reason: 'not-configured' };
+
+  const now = Date.now();
+  const last = Number(await storeGet('alert:last')) || 0;
+  const suppressed = Number(await storeGet('alert:suppressed')) || 0;
+
+  if (last && now - last < ALERT_WINDOW_MS) {
+    await storeSet('alert:suppressed', suppressed + 1);
+    return { delivered: false, reason: 'throttled', suppressed: suppressed + 1 };
+  }
+
+  await storeSet('alert:last', now);
+  await storeSet('alert:suppressed', 0);
+
+  const time = new Date(now).toLocaleString('ru-RU', {
+    timeZone: 'Europe/Moscow',
+    hour12: false,
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+  const body = '🛠 HappyHolidays\n' + text + '\n' + time + ' МСК' +
+    (suppressed ? '\n+' + suppressed + ' подавлено за последние 10 минут' : '');
+
   try {
-    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chat, text: String(text).slice(0, 400), disable_web_page_preview: true })
+      body: JSON.stringify({ chat_id: chat, text: body.slice(0, 400), disable_web_page_preview: true })
     });
-  } catch (error) { /* алерт не должен ломать ответ */ }
+    const data = await response.json().catch(() => null);
+    if (!response.ok || (data && data.ok === false)) {
+      return { delivered: false, reason: 'telegram-error', status: response.status, error: data && data.description };
+    }
+    return { delivered: true };
+  } catch (error) {
+    return { delivered: false, reason: 'network', error: String((error && error.message) || error) };
+  }
 }
 
 /* ---------------------------------------------------------------- handler */
@@ -250,6 +285,15 @@ export default async (request) => {
 
   /* Проверка сервера и остатка лимита (не тратит запрос). */
   if (request.method === 'GET') {
+    /* Защищённая проверка алертов: /api/chat?alert=test&key=<STATS_KEY> */
+    if (url.searchParams.get('alert') === 'test') {
+      if (!process.env.STATS_KEY || url.searchParams.get('key') !== process.env.STATS_KEY) {
+        return json(403, { error: 'Forbidden' });
+      }
+      const result = await notify('Тестовый алерт: мониторинг настроен');
+      return json(200, { ok: true, telegram: result });
+    }
+
     const client = cleanClient(url.searchParams.get('cid'));
     const ref = cleanClient(url.searchParams.get('ref'));
     if (ref && ref !== client) {
