@@ -207,7 +207,7 @@
           var row = pool[i];
           var adj = row.score;
           row.idea.tags.forEach(function (t) { if (usedTags[t]) adj -= 1.1; });
-          if (usedKinds[row.idea.kind]) adj -= 0.6;
+          if (usedKinds[row.idea.kind]) adj -= 1.2;
           if (adj > bestAdj) { bestAdj = adj; best = i; }
         }
         if (best < 0) break;

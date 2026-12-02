@@ -1,0 +1,386 @@
+/* HappyHolidays — День матери: лён, стежки, открытка, тёплый свет. */
+
+.theme-mothersday {
+  --bg: #efe7db;
+  --bg-2: #f6efe6;
+  --ink: #2a2320;
+  --ink-2: #5b5049;
+  --ink-3: #7d6f66;
+  --line: rgba(42, 35, 32, .22);
+  --line-soft: rgba(42, 35, 32, .13);
+  --panel: #f7f0e7;
+  --panel-solid: #f7f0e7;
+  --panel-2: rgba(42, 35, 32, .05);
+  --accent: #8f4a42;
+  --accent-2: #a25a4f;
+  --accent-ink: #fdf6ee;
+  --focus: #8f4a42;
+  --selection-bg: rgba(143, 74, 66, .22);
+  --card-bg: #fdf7ee;
+  --card-line: rgba(42, 35, 32, .3);
+  --bubble-bot: #fdf7ee;
+  --bubble-bot-ink: #2a2320;
+  --bubble-user: #8f4a42;
+  --bubble-user-ink: #fdf6ee;
+  --input-bg: #fffaf3;
+  --chip-bg: #fffaf3;
+  --font-display: 'Bitter', Georgia, serif;
+  --display-weight: 600;
+  --display-tracking: -.015em;
+  --topbar-bg: rgba(247, 240, 231, .93);
+  --topbar-blur: 10px;
+  --bubble-r: 10px;
+  --card-r: 6px;
+  background: var(--bg);
+}
+
+/* ---------------------------------------------------------------- сцена */
+.scene { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+
+.scene__linen {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(100% 80% at 70% 0%, #fbf6ee 0%, #efe7db 55%, #e5dbcc 100%);
+}
+.scene__linen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(42, 35, 32, .035) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(42, 35, 32, .035) 0 1px, transparent 1px 4px);
+  opacity: .8;
+}
+
+.scene__stitch {
+  position: absolute;
+  border: 1.5px dashed rgba(143, 74, 66, .28);
+  border-radius: 8px;
+}
+.scene__stitch--one {
+  top: 8%;
+  left: -60px;
+  width: 220px;
+  height: 300px;
+  transform: rotate(-6deg);
+}
+.scene__stitch--two {
+  bottom: -70px;
+  right: -40px;
+  width: 260px;
+  height: 260px;
+  transform: rotate(5deg);
+}
+
+.scene__pressed {
+  position: absolute;
+  right: 4%;
+  bottom: 4%;
+  width: 220px;
+  color: rgba(143, 74, 66, .14);
+  transform: rotate(-8deg);
+}
+
+.scene__vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(130% 100% at 50% 25%, transparent 55%, rgba(42, 35, 32, .1) 100%);
+}
+
+/* ---------------------------------------------------------------- шапка */
+.theme-mothersday .topbar { border-bottom: 1.5px solid var(--accent); }
+.theme-mothersday .brand__logo { color: var(--accent); }
+.theme-mothersday .brand__note { color: var(--ink-3); }
+.theme-mothersday .topbar__link { color: var(--ink-2); }
+.theme-mothersday .topbar__btn { border-color: var(--line); color: var(--ink-2); }
+.theme-mothersday .topbar__btn:hover { color: var(--ink); border-color: var(--accent); }
+.theme-mothersday .lang { border-color: var(--line); }
+.theme-mothersday .lang__btn { color: var(--ink-3); }
+.theme-mothersday .lang__btn.is-on { background: var(--accent); color: #fff; }
+
+/* ---------------------------------------------------------------- герой */
+.theme-mothersday .holiday-hero__title {
+  color: var(--accent);
+  font-size: clamp(2.5rem, 6vw, 4.4rem);
+  line-height: 1;
+  view-transition-name: hh-md;
+}
+.theme-mothersday .holiday-hero__line { color: var(--ink-2); max-width: 42ch; }
+
+.hero-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border: 1.2px dashed var(--accent);
+  border-radius: 999px;
+  background: #fffaf3;
+  font-family: var(--font-mono);
+  font-size: .72rem;
+  letter-spacing: .05em;
+  color: var(--accent);
+}
+.hero-tag--dim { color: var(--ink-3); border-color: rgba(42, 35, 32, .28); }
+.hero-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+
+/* открытка в герое */
+.holiday-hero__aside {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.note-card {
+  position: relative;
+  width: clamp(150px, 16vw, 196px);
+  aspect-ratio: 1.25 / 1;
+  background: #fdf7ee;
+  border: 1.4px dashed rgba(143, 74, 66, .55);
+  border-radius: 6px;
+  transform: rotate(-3deg);
+  box-shadow: 0 18px 30px -22px rgba(42, 35, 32, .5);
+  display: grid;
+  place-items: center;
+}
+.note-card__text {
+  font-family: var(--font-hand);
+  font-size: 1.5rem;
+  color: var(--accent);
+  transform: rotate(-2deg);
+}
+.note-card__flower {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 22%, #b5655a 0 4px, transparent 5px),
+    radial-gradient(circle at 78% 50%, #b5655a 0 4px, transparent 5px),
+    radial-gradient(circle at 50% 78%, #b5655a 0 4px, transparent 5px),
+    radial-gradient(circle at 22% 50%, #b5655a 0 4px, transparent 5px),
+    radial-gradient(circle at 50% 50%, #e8b93c 0 4px, transparent 5px);
+}
+.aside-note {
+  font-family: var(--font-hand);
+  font-size: 1.2rem;
+  color: var(--ink-3);
+  transform: rotate(-2deg);
+}
+
+/* ------------------------------------------------------------- панель-чат */
+.chat-frame { position: relative; }
+
+.stitch-frame {
+  position: absolute;
+  inset: -10px;
+  border: 1.4px dashed rgba(143, 74, 66, .45);
+  border-radius: 10px;
+  pointer-events: none;
+}
+
+.theme-mothersday .chat {
+  position: relative;
+  padding: clamp(20px, 2.8vw, 32px);
+  background: #fdf7ee;
+  border: 1px solid rgba(42, 35, 32, .22);
+  border-radius: 6px;
+  box-shadow: 0 26px 60px -46px rgba(42, 35, 32, .55);
+}
+
+.theme-mothersday .progress__tick {
+  width: 22px;
+  height: 4px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, rgba(143, 74, 66, .45) 0 4px, transparent 4px 8px);
+}
+.theme-mothersday .progress__tick.is-done {
+  background: var(--accent);
+}
+.theme-mothersday .progress__tick.is-current {
+  background: #b5655a;
+  width: 30px;
+}
+.theme-mothersday .progress.is-complete .progress__tick { background: var(--accent); opacity: .55; }
+.theme-mothersday .progress__label { color: var(--ink-3); }
+
+/* сообщения */
+.theme-mothersday .msg--bot .msg__bubble {
+  background: #fffaf3;
+  border: 1px solid rgba(42, 35, 32, .22);
+  border-radius: 4px 12px 12px 12px;
+  color: var(--ink);
+}
+.theme-mothersday .msg--question .msg__bubble {
+  display: inline-block;
+  background: #f8e6de;
+  border: 1.2px solid rgba(143, 74, 66, .4);
+  border-radius: 999px;
+  padding: 11px 19px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.theme-mothersday .msg--user .msg__bubble {
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: #fdf6ee;
+  border-radius: 12px 12px 4px 12px;
+}
+.theme-mothersday .msg--thinking .msg__bubble {
+  background: #fffaf3;
+  border: 1.2px dashed rgba(143, 74, 66, .4);
+  color: var(--ink-2);
+}
+.theme-mothersday .thinking__dot { background: var(--accent); }
+
+/* контролы */
+.theme-mothersday .chip {
+  border: 1.2px solid rgba(143, 74, 66, .45);
+  border-radius: 999px;
+  background: #fffaf3;
+  color: var(--ink);
+}
+.theme-mothersday .chip:hover { background: #fdf1e9; border-color: var(--accent); }
+.theme-mothersday .chip.is-on { background: var(--accent); border-color: var(--accent); color: #fdf6ee; }
+
+.theme-mothersday .field__input {
+  border: 1.2px solid rgba(143, 74, 66, .4);
+  border-radius: 6px;
+  background: #fffaf3;
+  color: var(--ink);
+}
+.theme-mothersday .field__input::placeholder { color: var(--ink-3); }
+.theme-mothersday .field__input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(143, 74, 66, .12); }
+
+.theme-mothersday .budget__card {
+  border: 1.2px solid rgba(143, 74, 66, .38);
+  border-radius: 6px;
+  background: #fffaf3;
+  color: var(--ink);
+}
+.theme-mothersday .budget__card:hover { border-color: var(--accent); }
+.theme-mothersday .budget__card.is-on { background: var(--accent); border-color: var(--accent); color: #fdf6ee; }
+.theme-mothersday .budget__card::after { border-color: currentColor; }
+
+.theme-mothersday .btn--primary {
+  background: var(--accent);
+  color: #fdf6ee;
+  border-radius: 6px;
+}
+.theme-mothersday .btn--primary:hover:not(:disabled) { background: var(--accent-2); }
+.theme-mothersday .widget__foot .linkbtn { color: var(--ink-2); }
+.theme-mothersday .widget__foot .linkbtn:hover { color: var(--accent); }
+
+/* ------------------------------------------------------------ идеи-открытки */
+.theme-mothersday .ideas__intro { color: var(--ink); font-weight: 500; }
+
+.theme-mothersday .idea {
+  position: relative;
+  padding: 26px 24px 18px;
+  background: #fdf7ee;
+  border: 1.4px dashed rgba(143, 74, 66, .5);
+  border-radius: 6px;
+  color: var(--ink);
+  box-shadow: 0 14px 28px -24px rgba(42, 35, 32, .55);
+}
+.theme-mothersday .idea::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 28px;
+  width: 70px;
+  height: 18px;
+  background: rgba(143, 74, 66, .22);
+  transform: rotate(-3deg);
+  border-radius: 2px;
+}
+.theme-mothersday .idea::after {
+  content: '';
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  width: 22px;
+  height: 22px;
+  background:
+    radial-gradient(circle at 50% 22%, #b5655a 0 3px, transparent 4px),
+    radial-gradient(circle at 78% 50%, #b5655a 0 3px, transparent 4px),
+    radial-gradient(circle at 50% 78%, #b5655a 0 3px, transparent 4px),
+    radial-gradient(circle at 22% 50%, #b5655a 0 3px, transparent 4px),
+    radial-gradient(circle at 50% 50%, #e8b93c 0 3px, transparent 4px);
+  opacity: .7;
+}
+.theme-mothersday .idea__title { color: var(--accent); }
+.theme-mothersday .idea__kind {
+  border: 1px solid rgba(143, 74, 66, .4);
+  border-radius: 999px;
+  color: var(--accent);
+  background: #fffaf3;
+  font-size: .7rem;
+}
+.theme-mothersday .idea__price {
+  background: #f8e6de;
+  border: 1px solid rgba(143, 74, 66, .4);
+  border-radius: 999px;
+  color: #6f3630;
+  padding: 2px 10px;
+}
+.theme-mothersday .idea__why { color: var(--ink-2); }
+.theme-mothersday .idea__tip { border-top: 1.4px dashed rgba(143, 74, 66, .35); }
+.theme-mothersday .idea__tip-summary { color: var(--ink-2); }
+.theme-mothersday .idea__tip-summary::before { border-color: rgba(143, 74, 66, .4); }
+.theme-mothersday .idea__tip-text { color: var(--ink-2); }
+.theme-mothersday .idea__actions .linkbtn,
+.theme-mothersday .idea__buy-summary { color: var(--ink-2); }
+.theme-mothersday .idea__actions .linkbtn:hover,
+.theme-mothersday .idea__buy-summary:hover { color: var(--accent); border-bottom-color: rgba(143, 74, 66, .35); }
+.theme-mothersday .idea__buy-link { color: var(--ink-2); }
+.theme-mothersday .idea__buy-link:hover { color: var(--accent); }
+.theme-mothersday .idea__replace:hover { color: #7a3630; }
+.theme-mothersday .idea__save.is-on { color: var(--accent); }
+
+.theme-mothersday .ideas__actions .btn--ghost {
+  border-color: rgba(143, 74, 66, .4);
+  color: var(--accent);
+  background: #fffaf3;
+}
+.theme-mothersday .ideas__actions .btn--ghost:hover { background: #fdf1e9; border-color: var(--accent); }
+.theme-mothersday .ideas__actions .linkbtn { color: var(--ink-2); }
+
+/* ------------------------------------------------------ вопросы и склад */
+.theme-mothersday .followup { border-top: 1.4px dashed rgba(143, 74, 66, .35); }
+.theme-mothersday .followup__label { color: var(--ink); font-weight: 500; }
+.theme-mothersday .followup__input {
+  border: 1.2px solid rgba(143, 74, 66, .4);
+  border-radius: 6px;
+  background: #fffaf3;
+  color: var(--ink);
+}
+.theme-mothersday .followup__input::placeholder { color: var(--ink-3); }
+.theme-mothersday .quota { color: var(--ink-3); }
+
+.theme-mothersday .saved { border-top: 1.4px dashed rgba(143, 74, 66, .35); }
+.theme-mothersday .saved__item {
+  background: #fdf7ee;
+  border: 1.2px dashed rgba(143, 74, 66, .45);
+  border-radius: 6px;
+}
+.theme-mothersday .saved__tag { color: var(--accent); }
+.theme-mothersday .saved__why { color: var(--ink-2); }
+
+.theme-mothersday .foot { border-top: 1.5px solid var(--accent); }
+.theme-mothersday .foot p { color: var(--ink-2); }
+.theme-mothersday .foot__meta { color: var(--ink-3); }
+
+/* -------------------------------------------------------------- адаптив */
+@media (max-width: 860px) {
+  .theme-mothersday .chat { padding: 18px 16px; }
+  .theme-mothersday .idea { padding: 22px 18px 16px; }
+  .stitch-frame { inset: -6px; }
+  .scene__pressed { width: 150px; }
+}
+@media (max-width: 560px) {
+  .theme-mothersday .holiday-hero__title { font-size: clamp(2.1rem, 11vw, 2.9rem); }
+  .note-card { width: 132px; }
+  .holiday-hero__aside { align-items: flex-start; }
+}

@@ -19,7 +19,7 @@ const boot = (() => {
   };
   sandbox.window = sandbox;
   const context = vm.createContext(sandbox);
-  for (const file of ['assets/js/data.js', 'assets/js/ideas-data.js', 'assets/js/engine.js']) {
+  for (const file of ['assets/js/data.js', 'assets/js/ideas-data.js', 'assets/js/ideas-extra.js', 'assets/js/engine.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, { filename: file });
   }
   return {
@@ -94,4 +94,12 @@ test('подбор стабилен для одного seed и меняется
   const c = HH.demo.draw(answers(), 'newyear', 99).ideas.map((idea) => idea.t.ru).join('|');
   assert.equal(a, b, 'один seed — одна подборка');
   assert.notEqual(a, c, 'другой seed — другая подборка');
+});
+
+test('у каждого праздника есть идеи в базе', () => {
+  assert.equal(HH.HOLIDAY_ORDER.length, 6, 'шесть праздников в конфиге');
+  for (const id of HH.HOLIDAY_ORDER) {
+    const count = IDEAS.filter((idea) => idea.h.includes(id)).length;
+    assert.ok(count >= 25, 'мало идей для ' + id + ': ' + count);
+  }
 });

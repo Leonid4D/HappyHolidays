@@ -78,11 +78,11 @@
 .hub__main {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(280px, .82fr) minmax(0, 1.28fr);
+  grid-template-columns: minmax(280px, .72fr) minmax(0, 1.5fr);
   align-items: center;
-  gap: clamp(28px, 5vw, 80px);
-  padding: clamp(14px, 3vw, 40px) var(--gutter) clamp(28px, 5vw, 64px);
-  max-width: 1500px;
+  gap: clamp(28px, 4vw, 64px);
+  padding: clamp(14px, 2.4vw, 32px) var(--gutter) clamp(28px, 4vw, 52px);
+  max-width: 1560px;
   width: 100%;
   margin: 0 auto;
 }
@@ -91,16 +91,16 @@
 
 .hub__title {
   font-family: 'Unbounded', var(--font-body);
-  font-size: clamp(2.5rem, 4.3vw, 4.1rem);
+  font-size: clamp(2.3rem, 3.8vw, 3.6rem);
   font-weight: 700;
-  line-height: .96;
-  letter-spacing: -.035em;
+  line-height: .98;
+  letter-spacing: -.03em;
   margin: 0 0 20px;
   color: #f5eddd;
   text-shadow: 0 22px 60px rgba(0, 0, 0, .8);
   text-wrap: balance;
-  overflow-wrap: break-word;
-  hyphens: auto;
+  hyphens: none;
+  overflow-wrap: normal;
 }
 
 /* В русском заголовке переносим смысл, а не буквы */
@@ -177,10 +177,11 @@
 .doors {
   position: relative;
   display: grid;
-  grid-template-columns: .94fr 1.1fr .94fr;
-  gap: clamp(10px, 1.5vw, 22px);
-  align-items: end;
-  height: clamp(380px, calc(100vh - 250px), 580px);
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: clamp(10px, 1.4vw, 18px);
+  align-items: stretch;
+  height: clamp(500px, calc(100vh - 200px), 740px);
   perspective: 1400px;
   transform: translate3d(var(--px, 0px), var(--py, 0px), 0);
   transition: transform .8s var(--ease);
@@ -193,9 +194,6 @@
   color: inherit;
   outline: none;
 }
-
-.door--bd { height: 96%; }
-.door--f23 { height: 91%; }
 
 .door__frame {
   position: absolute;
@@ -314,16 +312,16 @@
 /* окно в двери */
 .door__window {
   position: relative;
-  width: 58%;
-  max-width: 120px;
+  width: 44%;
+  max-width: 84px;
   aspect-ratio: 4 / 5;
-  margin-top: clamp(10px, 2vw, 30px);
+  margin-top: clamp(6px, 1.2vw, 16px);
   border-radius: 50% 50% 3px 3px / 26% 26% 3px 3px;
   background: var(--door-window);
   box-shadow:
     inset 0 0 0 3px rgba(0, 0, 0, .5),
-    inset 0 0 26px rgba(0, 0, 0, .55),
-    0 0 26px -6px var(--door-light);
+    inset 0 0 22px rgba(0, 0, 0, .55),
+    0 0 22px -6px var(--door-light);
   overflow: hidden;
 }
 
@@ -419,7 +417,7 @@
 .door:focus-visible .door__go { opacity: 1; transform: none; }
 
 /* --- палитры дверей --- */
-.door--ny {
+.door--newyear {
   --door-a: #1d3a44;
   --door-b: #142c34;
   --door-c: #0d1f26;
@@ -430,7 +428,7 @@
   view-transition-name: hh-ny;
 }
 
-.door--bd {
+.door--birthday {
   --door-a: #b9543a;
   --door-b: #9c412c;
   --door-c: #7a2f1f;
@@ -444,7 +442,7 @@
   view-transition-name: hh-bd;
 }
 
-.door--f23 {
+.door--feb23 {
   --door-a: #4d5236;
   --door-b: #3c4128;
   --door-c: #2b2f1c;
@@ -456,7 +454,45 @@
   view-transition-name: hh-f23;
 }
 
-.door--f23 .door__window {
+.door--halloween {
+  --door-a: #2c1b3f;
+  --door-b: #21132f;
+  --door-c: #150c20;
+  --door-light: #f08a3c;
+  --door-window: linear-gradient(180deg, #170e24, #2b1738 55%, #4a2a1c);
+  --door-particles:
+    radial-gradient(circle at 30% 30%, rgba(240, 138, 60, .95) 0 2px, transparent 2.5px),
+    radial-gradient(circle at 70% 65%, rgba(240, 185, 100, .7) 0 1.6px, transparent 2.1px);
+  --door-particle-size: 30px 34px;
+  view-transition-name: hh-hw;
+}
+
+.door--march8 {
+  --door-a: #4f7a56;
+  --door-b: #3d6248;
+  --door-c: #2f4c39;
+  --door-light: #f3d06b;
+  --door-window: linear-gradient(180deg, #fdf7e3, #f7edcd 60%, #efd9a4);
+  --door-particles:
+    radial-gradient(circle, rgba(243, 208, 107, .95) 0 1.8px, transparent 2.2px),
+    radial-gradient(circle at 60% 40%, rgba(239, 160, 130, .8) 0 1.4px, transparent 1.9px);
+  --door-particle-size: 24px 28px;
+  view-transition-name: hh-m8;
+}
+
+.door--mothersday {
+  --door-a: #985f55;
+  --door-b: #7a4a41;
+  --door-c: #5e3730;
+  --door-light: #f0b9a5;
+  --door-window: linear-gradient(180deg, #fff3ec, #f9dfd1 60%, #efc3ad);
+  --door-particles:
+    radial-gradient(circle, rgba(240, 185, 165, .95) 0 1.6px, transparent 2px);
+  --door-particle-size: 20px 24px;
+  view-transition-name: hh-md;
+}
+
+.door--feb23 .door__window {
   border-radius: 3px;
   box-shadow:
     inset 0 0 0 3px rgba(0, 0, 0, .55),
@@ -464,7 +500,7 @@
     0 0 24px -6px var(--door-light);
 }
 
-.door--bd .door__window::before { animation-duration: 12s; }
+.door--birthday .door__window::before { animation-duration: 12s; }
 
 /* ------------------------------------------------------------ ниже сгиба */
 .hub__how {
@@ -544,10 +580,23 @@
   .hub__intro { max-width: 44ch; }
   .hub__title { margin-bottom: 14px; }
   .doors {
-    height: clamp(300px, 46vh, 430px);
+    height: clamp(340px, 58vh, 560px);
     margin-top: 10px;
   }
+  .door__window { max-width: 56px; }
+  .door__note { display: none; }
+  .door__go { display: none; }
+  .door__plate { padding: 7px 12px; }
+  .door__name { font-size: .92rem; }
   .hub__how-list { grid-template-columns: 1fr; gap: 14px; }
+}
+
+@media (max-height: 800px) and (min-width: 981px) {
+  .door__window { max-width: 56px; }
+  .door__note { display: none; }
+  .door__go { display: none; }
+  .door__plate { padding: 7px 12px; }
+  .door__name { font-size: .95rem; }
 }
 
 @media (max-width: 620px) {
@@ -561,11 +610,12 @@
 
   .doors {
     grid-template-columns: 1fr;
+    grid-template-rows: none;
     gap: 10px;
     height: auto;
     perspective: none;
   }
-  .door, .door--bd, .door--f23 { height: 118px; }
+  .door { height: 112px; }
   .door__frame { padding: 6px; border-radius: 3px; }
   .door__frame::before { display: none; }
   .door__panel {

@@ -406,80 +406,132 @@
   }
 
   /* -------------------------------------------------------------- хаб */
-  function nextFixedHoliday() {
+  function startOfToday() {
     var now = new Date();
-    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    var best = null;
-    HH.HOLIDAY_ORDER.forEach(function (id) {
-      var holiday = HH.HOLIDAYS[id];
-      if (!holiday.date) return;
-      var year = today.getFullYear();
-      var date = new Date(year, holiday.date.month - 1, holiday.date.day);
-      if (date < today) date = new Date(year + 1, holiday.date.month - 1, holiday.date.day);
-      var days = Math.round((date - today) / 86400000);
-      if (!best || days < best.days) best = { id: id, days: days };
-    });
-    return best;
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
   }
 
-  var hubParsed = null;
+  function lastSundayOfNovember(year) {
+    var last = new Date(year, 10, 30);
+    return new Date(year, 10, 30 - last.getDay());
+  }
+
+  function nextOccurrence(holiday, today) {
+    if (holiday.rule === 'last-sunday-november') {
+      var sunday = lastSundayOfNovember(today.getFullYear());
+      if (sunday < today) sunday = lastSundayOfNovember(today.getFullYear() + 1);
+      return sunday;
+    }
+    if (!holiday.date) return null;
+    var date = new Date(today.getFullYear(), holiday.date.month - 1, holiday.date.day);
+    if (date < today) date = new Date(today.getFullYear() + 1, holiday.date.month - 1, holiday.date.day);
+    return date;
+  }
+
+  function holidayPlan() {
+    var today = startOfToday();
+    return HH.HOLIDAY_ORDER.map(function (id, index) {
+      var holiday = HH.HOLIDAYS[id];
+      var date = nextOccurrence(holiday, today);
+      return {
+        holiday: holiday,
+        index: index,
+        date: date,
+        days: date ? Math.round((date - today) / 86400000) : Infinity
+      };
+    });
+  }
+
+  function renderDoors(plan) {
+    var nav = dom.qs('#doors');
+    if (!nav) return;
+    dom.clear(nav);
+    var ordered = plan.slice().sort(function (a, b) {
+      var da = a.days === Infinity ? 1e9 : a.days;
+      var db = b.days === Infinity ? 1e9 : b.days;
+      if (da !== db) return da - db;
+      return a.index - b.index;
+    });
+    ordered.forEach(function (item) {
+      var holiday = item.holiday;
+      var door = dom.el('a', 'door door--' + holiday.theme, { href: holiday.file });
+      door.setAttribute('aria-label', HH.tr(holiday.name) + ' · ' + HH.tr(holiday.plateDate));
+      var frame = dom.el('span', 'door__frame');
+      frame.appendChild(dom.el('span', 'door__spill'));
+      var panel = dom.el('span', 'door__panel');
+      panel.appendChild(dom.el('span', 'door__window'));
+      panel.appendChild(dom.el('span', 'door__note', { text: HH.tr(holiday.doorNote) }));
+      var plate = dom.el('span', 'door__plate');
+      plate.appendChild(dom.el('span', 'door__name', { text: HH.tr(holiday.name) }));
+      plate.appendChild(dom.el('span', 'door__date', { text: HH.tr(holiday.plateDate) }));
+      panel.appendChild(plate);
+      var go = dom.el('span', 'door__go');
+      go.innerHTML = '<span>' + HH.t('openDoor') + '</span> →';
+      panel.appendChild(go);
+      frame.appendChild(panel);
+      door.appendChild(frame);
+      door.appendChild(dom.el('span', 'door__pool'));
+      nav.appendChild(door);
+    });
+  }
 
   function initHub() {
     var host = dom.qs('.hub');
     if (!host) return;
-    hubParsed = nextFixedHoliday();
 
-    function renderCountdown() {
-      if (!hubParsed) return;
-      var holiday = HH.HOLIDAYS[hubParsed.id];
-      var nearest = dom.qs('#hubNearest');
+    function render() {
+      var plan = holidayPlan();
+      renderDoors(plan);
+      var upcoming = plan.filter(function (item) { return item.date; })
+        .sort(function (a, b) { return a.days - b.days; });
+      var nearest = upcoming[0] || null;
       var daysNode = dom.qs('#hubDays');
       var textNode = dom.qs('#hubCountdownText');
       var dateNode = dom.qs('#hubToday');
-      if (daysNode) {
-        daysNode.textContent = hubParsed.days === 0 ? '0' : String(hubParsed.days);
-        daysNode.classList.toggle('is-today', hubParsed.days === 0);
+      if (daysNode && nearest) {
+        daysNode.textContent = nearest.days === 0 ? '0' : String(nearest.days);
+        daysNode.classList.toggle('is-today', nearest.days === 0);
       }
-      if (nearest) nearest.textContent = HH.t(hubParsed.days === 0 ? 'hubTitle' : 'nearestLabel');
-      if (textNode) {
-        textNode.textContent = hubParsed.days === 0
-          ? HH.t('countdownToday', { holiday: HH.tr(holiday.name) })
-          : HH.t('daysTo', { word: HH.daysWord(hubParsed.days), holiday: HH.tr(holiday.nameGen) });
+      if (textNode && nearest) {
+        textNode.textContent = nearest.days === 0
+          ? HH.t('countdownToday', { holiday: HH.tr(nearest.holiday.name) })
+          : HH.t('daysTo', { word: HH.daysWord(nearest.days), holiday: HH.tr(nearest.holiday.nameGen) });
       }
       if (dateNode) {
         var locale = HH.lang() === 'ru' ? 'ru-RU' : 'en-GB';
-        var now = new Date();
-        var formatted = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(now);
-        dateNode.textContent = HH.t('today') + ' — ' + formatted;
+        dateNode.textContent = HH.t('today') + ' — ' +
+          new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(new Date());
       }
     }
 
-    HH.hub = { render: renderCountdown };
-    renderCountdown();
+    HH.hub = { render: render };
+    render();
 
     /* Параллакс дверей: один авторский момент первого экрана. */
     if (!reduceMotion) {
-      var doors = dom.qs('.hub__doors');
-      if (doors) {
-        var raf = null;
-        var target = { x: 0, y: 0 };
-        host.addEventListener('pointermove', function (event) {
-          var rect = host.getBoundingClientRect();
-          target.x = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
-          target.y = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
-          if (!raf) {
-            raf = requestAnimationFrame(function () {
-              raf = null;
-              doors.style.setProperty('--px', (target.x * 7).toFixed(2) + 'px');
-              doors.style.setProperty('--py', (target.y * 5).toFixed(2) + 'px');
-            });
-          }
-        });
-        host.addEventListener('pointerleave', function () {
+      var raf = null;
+      var target = { x: 0, y: 0 };
+      host.addEventListener('pointermove', function (event) {
+        var doors = dom.qs('#doors');
+        if (!doors) return;
+        var rect = host.getBoundingClientRect();
+        target.x = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
+        target.y = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
+        if (!raf) {
+          raf = requestAnimationFrame(function () {
+            raf = null;
+            doors.style.setProperty('--px', (target.x * 7).toFixed(2) + 'px');
+            doors.style.setProperty('--py', (target.y * 5).toFixed(2) + 'px');
+          });
+        }
+      });
+      host.addEventListener('pointerleave', function () {
+        var doors = dom.qs('#doors');
+        if (doors) {
           doors.style.setProperty('--px', '0px');
           doors.style.setProperty('--py', '0px');
-        });
-      }
+        }
+      });
     }
   }
 

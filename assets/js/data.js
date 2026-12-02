@@ -96,7 +96,7 @@ window.HH = window.HH || {};
     hubHow2: L('Чат спрашивает про человека: кому, сколько лет, что любит, какой бюджет.', 'The chat asks about the person: who it’s for, their age, what they love, your budget.'),
     hubHow3: L('Забираете шесть идей. Свои — в «Мои идеи», остальные можно перегенерировать.', 'You take six ideas. Keep the ones you like, reshuffle the rest.'),
     soonTitle: L('Готовятся в мастерской', 'Coming to the workshop'),
-    soonList: L('Хэллоуин · 8 марта · День матери · выпускной', 'Halloween · 8 March · Mother’s Day · graduation'),
+    soonList: L('14 февраля · выпускной · новоселье · первый день школы', '14 February · graduation · housewarming · first day of school'),
     footerNote: L('Без регистрации, рекламы и рассылок. Идеи подбираются под человека, а не под витрину.',
       'No sign-up, ads or mailing lists. Ideas are matched to a person, not to a shop window.'),
     footerMode: L('ИИ-режим: локальная база или DeepSeek — переключается в настройках.',
@@ -215,6 +215,24 @@ window.HH = window.HH || {};
     heroLineNY: L('Шесть идей, которые успеют до 31 декабря', 'Six ideas in time for the 31st'),
     heroLineBD: L('Подарок одному человеку, а не всему списку гостей', 'One gift for one person, not the whole guest list'),
     heroLineF23: L('Что подарить для дела, а не для галочки', 'Something they’ll use, not another pair of socks'),
+    heroLineHalloween: L('Шесть идей, от которых не хочется убегать', 'Six ideas you won’t want to run from'),
+    heroLineM8: L('Подарок, а не обязательный букет', 'A gift, not an obligatory bouquet'),
+    heroLineMD: L('Подарок маме, а не «что-нибудь к чаю»', 'A gift for mum, not “something for tea”'),
+    halloweenName: L('Хэллоуин', 'Halloween'),
+    march8Name: L('8 марта', '8 March'),
+    mothersdayName: L('День матери', 'Mother’s Day'),
+    hwDate: L('31 октября', '31 October'),
+    m8Date: L('8 марта', '8 March'),
+    mdDate: L('последнее воскресенье ноября', 'last Sunday of November'),
+    titleHalloween: L('Хэллоуин — идеи подарков · HappyHolidays', 'Halloween gift ideas · HappyHolidays'),
+    titleMarch8: L('8 марта — идеи подарков · HappyHolidays', '8 March gift ideas · HappyHolidays'),
+    titleMothersday: L('День матери — идеи подарков · HappyHolidays', 'Mother’s Day gift ideas · HappyHolidays'),
+    descHalloween: L('Шесть идей подарков на Хэллоуин: атмосферные, смешные и уютно-жуткие — с ценой и причиной.',
+      'Six Halloween gift ideas: atmospheric, funny and cosily eerie — with prices and reasons.'),
+    descM8: L('Шесть идей подарков на 8 марта: не только цветы — под конкретного человека, бюджет и увлечения.',
+      'Six gift ideas for 8 March: more than flowers, tailored to the person, budget and interests.'),
+    descMD: L('Шесть идей подарков на День матери: забота и внимание вместо открытки и цветов.',
+      'Six Mother’s Day gift ideas: care and attention instead of a card and flowers.'),
     stamped: L('В заказ', 'Ordered'),
     cakeCaption: L('свеча за каждый ответ', 'one candle per answer'),
     privacyLink: L('Конфиденциальность', 'Privacy'),
@@ -421,10 +439,74 @@ window.HH = window.HH || {};
         { id: 'sibling',    label: L('Брату', 'Brother') },
         { id: 'child',      label: L('Сыну', 'Son') }
       ]
+    },
+
+    halloween: {
+      id: 'halloween',
+      theme: 'halloween',
+      file: 'halloween.html',
+      name: L('Хэллоуин', 'Halloween'),
+      nameGen: L('Хэллоуина', 'Halloween'),
+      date: { month: 10, day: 31 },
+      plateDate: L('31 октября', '31 October'),
+      doorNote: L('атмосфера, костюмы, тыквы', 'atmosphere, costumes, pumpkins'),
+      heroLine: L('Шесть идей, от которых не хочется убегать', 'Six ideas you won’t want to run from'),
+      intro: L('Здравствуйте! Хэллоуин — повод подарить что-то атмосферное: тёмное, смешное или уютно-жуткое. Пять вопросов о человеке — и шесть идей с ценой и причиной.',
+        'Hello! Halloween is a good reason for something atmospheric: dark, funny or cosily eerie. Five questions about the person and six ideas with prices and reasons.'),
+      who: [
+        { id: 'partner',   label: L('Партнёру или партнёрше', 'Partner') },
+        { id: 'friend',    label: L('Другу или подруге', 'A friend') },
+        { id: 'child',     label: L('Ребёнку', 'A child') },
+        { id: 'colleague', label: L('Коллеге', 'A colleague') },
+        { id: 'sibling',   label: L('Брату или сестре', 'Sibling') },
+        { id: 'parent',    label: L('Маме или папе', 'Mum or dad') }
+      ]
+    },
+
+    march8: {
+      id: 'march8',
+      theme: 'march8',
+      file: '8-marta.html',
+      name: L('8 марта', '8 March'),
+      nameGen: L('8 марта', '8 March'),
+      date: { month: 3, day: 8 },
+      plateDate: L('8 марта', '8 March'),
+      doorNote: L('весна, внимание, цветы', 'spring, attention, flowers'),
+      heroLine: L('Подарок, а не обязательный букет', 'A gift, not an obligatory bouquet'),
+      intro: L('Здравствуйте! 8 марта — это не про «успеть купить цветы», а про внимание к человеку. Пять вопросов — и шесть идей, которые не сведутся к букету.',
+        'Hello! The 8th of March isn’t about grabbing flowers in time — it’s about noticing the person. Five questions, six ideas that won’t come down to a bouquet.'),
+      who: [
+        { id: 'parent',      label: L('Маме', 'Mum') },
+        { id: 'partner',     label: L('Партнёрше или жене', 'Partner or wife') },
+        { id: 'friend',      label: L('Подруге', 'A friend') },
+        { id: 'colleague',   label: L('Коллеге', 'A colleague') },
+        { id: 'grandparent', label: L('Бабушке', 'Grandmother') },
+        { id: 'sibling',     label: L('Сестре', 'Sister') }
+      ]
+    },
+
+    mothersday: {
+      id: 'mothersday',
+      theme: 'mothersday',
+      file: 'den-materi.html',
+      name: L('День матери', 'Mother’s Day'),
+      nameGen: L('Дня матери', 'Mother’s Day'),
+      date: null,
+      rule: 'last-sunday-november',
+      plateDate: L('последнее воскресенье ноября', 'last Sunday of November'),
+      doorNote: L('маме — заботу, не формальность', 'care for mum, not formality'),
+      heroLine: L('Подарок маме, а не «что-нибудь к чаю»', 'A gift for mum, not “something for tea”'),
+      intro: L('Здравствуйте! День матери — последнее воскресенье ноября. Тут легко скатиться к открытке и цветам, поэтому давайте соберём что-то про неё: пять вопросов — шесть идей.',
+        'Hello! Mother’s Day falls on the last Sunday of November. It’s easy to settle for a card and flowers, so let’s make something about her: five questions, six ideas.'),
+      who: [
+        { id: 'parent',      label: L('Маме', 'Mum') },
+        { id: 'grandparent', label: L('Бабушке', 'Grandmother') },
+        { id: 'partner',     label: L('Жене или партнёрше', 'Wife or partner') }
+      ]
     }
   };
 
-  HH.HOLIDAY_ORDER = ['newyear', 'birthday', 'feb23'];
+  HH.HOLIDAY_ORDER = ['newyear', 'birthday', 'feb23', 'halloween', 'march8', 'mothersday'];
 
   /* ------------------------------------------------------- тексты подсказок */
   HH.VIBE_BY_ID = {};
