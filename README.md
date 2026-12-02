@@ -118,3 +118,45 @@ git push -u origin main
 - Доступность: клавиатурная навигация, видимый фокус, `aria-live` у ленты чата,
   `prefers-reduced-motion` выключает снег, конфетти и мерцание.
 - Идеи и цены — ориентировочные полосы, не оферта.
+## Фактическое состояние деплоя (декабрь 2026)
+
+Оба адреса работают, ИИ доступен без ключа у посетителей:
+
+- **Netlify (основной):** https://happyholidays-leonid4d.netlify.app
+  панель: https://app.netlify.com/projects/happyholidays-leonid4d
+- **GitHub Pages (зеркало):** https://leonid4d.github.io/HappyHolidays/
+  репозиторий: https://github.com/Leonid4D/HappyHolidays
+- **Репозиторий:** настроен, ветка `main`, GitHub Pages включён (main / root).
+
+Что настроено:
+
+- переменная `DEEPSEEK_API_KEY` хранится как **secret** в Netlify (production,
+  deploy-preview, branch-deploy), в браузер и репозиторий не попадает;
+- функция доступна по `/api/chat`, CORS открыт для GitHub Pages;
+- в `assets/js/config.js` прописан адрес функции Netlify, поэтому ИИ работает
+  и на GitHub Pages;
+- дневной лимит — 5 запросов на человека (UTC), счёт в Netlify Blobs по хешу IP;
+- на сайте выключена защита «только для участников команды» (SSO), иначе все
+  страницы отдавали бы 401.
+
+### Как обновлять
+
+- **GitHub Pages:** обычный `git push` в `main` — сборка сама через ~1 минуту.
+- **Netlify:** сейчас задеплоен через CLI и не привязан к Git, поэтому обновлять так:
+
+```bash
+netlify deploy --prod --dir .
+```
+
+Чтобы Netlify собирался сам из GitHub: Site configuration → Build & deploy →
+Link repository (потребуется установить Netlify GitHub App и выдать доступ).
+
+### Если нужно поменять ключ
+
+```bash
+netlify env:set DEEPSEEK_API_KEY "<новый ключ>" --site c48af64c-7681-4a26-9159-d2920a066fd8 --context production deploy-preview branch-deploy --secret --force
+netlify deploy --prod --dir .
+```
+
+Переменные окружения читаются функцией при вызове, но после смены ключа
+передеплой всё равно рекомендуется.
