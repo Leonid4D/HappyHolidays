@@ -160,16 +160,24 @@
   function shareIdea(idea) {
     var text = HH.t('shareText', { title: HH.tr(idea.t) });
     var url = location.href.split('#')[0];
+
+    function copyFallback() {
+      HH.copy(text + ' ' + url).then(function () {
+        HH.toast(HH.t('shareCopied'));
+        track('share');
+      });
+    }
+
     if (navigator.share) {
       navigator.share({ title: HH.tr(idea.t), text: text, url: url }).then(function () {
         track('share');
-      }).catch(function () { /* пользователь отменил */ });
+      }).catch(function (error) {
+        if (error && error.name === 'AbortError') return;
+        copyFallback();
+      });
       return;
     }
-    HH.copy(text + ' ' + url).then(function () {
-      HH.toast(HH.t('shareCopied'));
-      track('share');
-    });
+    copyFallback();
   }
 
   function replaceIdea(index, card, button) {

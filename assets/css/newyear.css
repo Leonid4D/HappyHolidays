@@ -373,6 +373,25 @@ body.is-busy .bulb:nth-of-type(3n) { animation-duration: 1.9s; }
 .theme-newyear .idea__save:hover,
 .theme-newyear .idea__save.is-on { color: #8e2c21; border-bottom-color: rgba(142, 44, 33, .5); }
 
+/* кнопки действий на светлой бумаге */
+.theme-newyear .idea__actions .linkbtn,
+.theme-newyear .idea__buy-summary {
+  color: rgba(74, 52, 26, .82);
+  border-bottom-color: transparent;
+}
+.theme-newyear .idea__actions .linkbtn:hover,
+.theme-newyear .idea__buy-summary:hover {
+  color: #1e160d;
+  border-bottom-color: rgba(74, 52, 26, .4);
+}
+.theme-newyear .idea__buy-link {
+  color: rgba(74, 52, 26, .82);
+  text-decoration-color: rgba(74, 52, 26, .38);
+}
+.theme-newyear .idea__buy-link:hover { color: #1e160d; text-decoration-color: rgba(74, 52, 26, .6); }
+.theme-newyear .idea__replace { color: rgba(74, 52, 26, .82); }
+.theme-newyear .idea__replace:hover { color: #8e2c21; }
+
 .theme-newyear .ideas__actions .btn--ghost {
   border-color: rgba(198, 224, 246, .24);
   color: #d8e5f1;

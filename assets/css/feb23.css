@@ -436,6 +436,19 @@
 .theme-feb23 .idea__save:hover,
 .theme-feb23 .idea__save.is-on { color: #a82c20; border-bottom-color: rgba(168, 44, 32, .5); }
 
+/* действия на светлой бирке */
+.theme-feb23 .idea__actions .linkbtn,
+.theme-feb23 .idea__buy-summary { color: rgba(27, 26, 20, .76); }
+.theme-feb23 .idea__actions .linkbtn:hover,
+.theme-feb23 .idea__buy-summary:hover { color: #1b1a14; border-bottom-color: rgba(27, 26, 20, .35); }
+.theme-feb23 .idea__buy-link {
+  color: rgba(27, 26, 20, .76);
+  text-decoration-color: rgba(27, 26, 20, .35);
+}
+.theme-feb23 .idea__buy-link:hover { color: #1b1a14; text-decoration-color: rgba(27, 26, 20, .6); }
+.theme-feb23 .idea__replace { color: rgba(27, 26, 20, .76); }
+.theme-feb23 .idea__replace:hover { color: #a82c20; }
+
 .theme-feb23 .ideas__actions .btn--ghost {
   border-radius: 2px;
   font-family: var(--font-mono);
