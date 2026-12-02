@@ -213,8 +213,23 @@ netlify deploy --prod --dir .
 ### Как обновлять сайт теперь
 
 - `git push` в `main` → GitHub Pages пересобирается сам, а GitHub Actions
-  деплоит сайт и функции на Netlify (`deploy.yml`).
-- Ручной вариант, если Actions недоступны: `netlify deploy --prod --dir .`
-  (Netlify может временно ограничивать частоту ручных деплоев — `Retry-After`).
+  собирает `dist/` и публикует его на Netlify (`.github/workflows/deploy.yml`).
+- Важно: Netlify на этом аккаунте сейчас отдаёт `403` на **production-деплой из CLI**
+  (`JSONHTTPError: Forbidden`). Рабочий обход уже внедрён: сначала черновой деплой,
+  затем публикация через API `POST /sites/{id}/deploys/{deploy_id}/restore`.
+  Ручной вариант:
+
+```bash
+npm run dist
+netlify deploy --dir dist --site c48af64c-7681-4a26-9159-d2920a066fd8 --json > deploy.json
+# взять deploy_id из deploy.json и опубликовать:
+curl -X POST -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
+  "https://api.netlify.com/api/v1/sites/c48af64c-7681-4a26-9159-d2920a066fd8/deploys/<deploy_id>/restore"
+```
+
+- Деплоить нужно именно `dist/`, а не корень: в корне лежат `node_modules`,
+  `.env.local`, тесты и `.github`, из-за которых Netlify также отвечает 403.
 - Регенерация картинок: откройте `tools/og-card.html` (1200×630) и `tools/icon.html`
   (512×512) в браузере и сделайте скриншоты в `assets/img/`.
+- Сводка аналитики: `https://happyholidays-leonid4d.netlify.app/api/track?stats=1&key=<STATS_KEY>`.
+  Ключ `STATS_KEY` хранится в переменных Netlify и локально в `.env.local` (в репозиторий не попадает).

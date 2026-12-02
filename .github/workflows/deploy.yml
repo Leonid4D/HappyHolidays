@@ -17,7 +17,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Deploy site and functions
+
+      - name: Build clean dist
+        run: node scripts/build-dist.mjs
+
+      # Production-деплой из CLI у Netlify сейчас отдаёт 403 на этом аккаунте,
+      # поэтому публикуем в два шага: черновой деплой, затем restore в production.
+      - name: Draft deploy
+        id: draft
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           NETLIFY_SITE_ID: c48af64c-7681-4a26-9159-d2920a066fd8
@@ -26,5 +33,20 @@ jobs:
             echo "NETLIFY_AUTH_TOKEN secret is not set — skip deploy"
             exit 1
           fi
-          npx --yes netlify-cli@latest deploy --prod --dir . \
-            --site "$NETLIFY_SITE_ID" --auth "$NETLIFY_AUTH_TOKEN"
+          npx --yes netlify-cli@latest deploy --dir dist \
+            --site "$NETLIFY_SITE_ID" --auth "$NETLIFY_AUTH_TOKEN" --json > deploy.json
+          DEPLOY_ID=$(node -e "const j=JSON.parse(require('fs').readFileSync('deploy.json','utf8'));console.log(j.deploy_id)")
+          echo "deploy_id=$DEPLOY_ID"
+          echo "DEPLOY_ID=$DEPLOY_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Publish deploy to production
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: c48af64c-7681-4a26-9159-d2920a066fd8
+          DEPLOY_ID: ${{ steps.draft.outputs.DEPLOY_ID }}
+        run: |
+          curl -sS -f -X POST \
+            -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
+            "https://api.netlify.com/api/v1/sites/$NETLIFY_SITE_ID/deploys/$DEPLOY_ID/restore"
+          echo
+          echo "Deploy $DEPLOY_ID published to production"

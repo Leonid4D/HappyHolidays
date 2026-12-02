@@ -15,3 +15,6 @@ Thumbs.db
 
 # локальная привязка Netlify CLI (site id, не коммитим)
 .netlify/
+
+# собранный дистрибутив (генерируется scripts/build-dist.mjs)
+dist/
