@@ -89,7 +89,130 @@
 
   function push(entry) {
     state.log.push(entry);
+    if (entry.from === 'user' && !state.started) {
+      state.started = true;
+      track('flow_started');
+    }
     return appendEntry(entry);
+  }
+
+  /* ------------------------------------------------------------------ трекинг */
+  function track(event, extra) {
+    try { if (HH.track) HH.track(event, extra); } catch (error) { /* ignore */ }
+  }
+
+  /* --------------------------------------------------- действия с идеей */
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  function icsDate(date) {
+    return date.getFullYear() + pad2(date.getMonth() + 1) + pad2(date.getDate()) +
+      'T' + pad2(date.getHours()) + pad2(date.getMinutes()) + '00';
+  }
+
+  function icsEscape(text) {
+    return String(text || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;')
+      .replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  }
+
+  function reminderMoment() {
+    var now = new Date();
+    if (holiday.date) {
+      var event = new Date(now.getFullYear(), holiday.date.month - 1, holiday.date.day, 10, 0, 0);
+      if (event <= now) event.setFullYear(event.getFullYear() + 1);
+      return { when: new Date(event.getTime() - 14 * 86400000), label: HH.t('remindDate') };
+    }
+    var soon = new Date(now.getTime() + 3 * 86400000);
+    soon.setHours(10, 0, 0, 0);
+    return { when: soon, label: HH.t('remindSoon') };
+  }
+
+  function addToCalendar(idea) {
+    var moment = reminderMoment();
+    var stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    var lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//HappyHolidays//RU',
+      'CALSCALE:GREGORIAN',
+      'BEGIN:VEVENT',
+      'UID:hh-' + Date.now() + '@happyholidays',
+      'DTSTAMP:' + stamp,
+      'DTSTART:' + icsDate(moment.when),
+      'SUMMARY:' + icsEscape(HH.t('calendarWhat', { title: HH.tr(idea.t) })),
+      'DESCRIPTION:' + icsEscape(HH.tr(holiday.name) + ' · ' +
+        (idea.priceText || HH.BUDGET_LABEL(idea.b)) + ' · ' + HH.tr(idea.why)),
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ];
+    var blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = 'happyholidays-reminder.ics';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
+    HH.toast(HH.t('remindIn', { when: moment.label }));
+    track('calendar');
+  }
+
+  function shareIdea(idea) {
+    var text = HH.t('shareText', { title: HH.tr(idea.t) });
+    var url = location.href.split('#')[0];
+    if (navigator.share) {
+      navigator.share({ title: HH.tr(idea.t), text: text, url: url }).then(function () {
+        track('share');
+      }).catch(function () { /* пользователь отменил */ });
+      return;
+    }
+    HH.copy(text + ' ' + url).then(function () {
+      HH.toast(HH.t('shareCopied'));
+      track('share');
+    });
+  }
+
+  function replaceIdea(index, card, button) {
+    if (state.busy) return;
+    var quota = HH.ai.quota();
+    var useApi = HH.ai.settings().mode !== 'demo' && quota.source !== 'demo' && quota.remaining > 0;
+    var exclude = (state.ideas || []).map(function (idea) { return HH.tr(idea.t); });
+    if (button) button.disabled = true;
+
+    var promise;
+    if (useApi) {
+      promise = HH.ai.oneIdea(state.answers, holiday.id, exclude);
+    } else {
+      promise = new Promise(function (resolve) {
+        setTimeout(function () {
+          resolve(HH.demo.drawOne(state.answers, holiday.id, state.seed + index + 3, exclude));
+        }, reduceMotion ? 60 : 420);
+      });
+    }
+
+    promise.then(function (idea) {
+      if (!idea) {
+        if (button) button.disabled = false;
+        HH.toast(HH.t('noReplacement'));
+        return;
+      }
+      state.ideas[index] = idea;
+      var next = ideaCard(idea, index);
+      card.replaceWith(next);
+      HH.toast(HH.t('replaced'));
+      track('idea_replaced');
+    }).catch(function () {
+      var fallback = HH.demo.drawOne(state.answers, holiday.id, state.seed + index + 11, exclude);
+      if (fallback) {
+        state.ideas[index] = fallback;
+        card.replaceWith(ideaCard(fallback, index));
+        HH.toast(HH.t('replaced'));
+      } else if (button) {
+        button.disabled = false;
+        HH.toast(HH.t('noReplacement'));
+      }
+      track('ai_error', { kind: 'replace' });
+    });
   }
 
   function truncateLogTo(index) {
@@ -438,6 +561,22 @@
     return { node: wrap, label: label };
   }
 
+  function skeletonNode() {
+    var grid = dom.el('div', 'skel-grid');
+    for (var i = 0; i < 3; i++) {
+      var card = dom.el('div', 'skel');
+      card.appendChild(dom.el('div', 'skel__line skel__line--title'));
+      card.appendChild(dom.el('div', 'skel__line skel__line--mid'));
+      card.appendChild(dom.el('div', 'skel__line skel__line--short'));
+      grid.appendChild(card);
+    }
+    var wrap = dom.el('div', 'msg msg--bot msg--skeleton');
+    var bubble = dom.el('div', 'msg__bubble msg__bubble--wide');
+    bubble.appendChild(grid);
+    wrap.appendChild(bubble);
+    return wrap;
+  }
+
   function startGeneration() {
     if (state.busy) return;
     state.busy = true;
@@ -453,6 +592,9 @@
     var phrases = [HH.t('thinking'), HH.t('thinking1'), HH.t('thinking2'), HH.t('thinking3')];
     var phraseIndex = 0;
     fresh.label.textContent = HH.ai.quota().source === 'demo' ? phrases[0] : HH.t('thinkingApi');
+    var skel = skeletonNode();
+    els.log.appendChild(skel);
+    scrollToNode(skel);
     var interval = setInterval(function () {
       phraseIndex = (phraseIndex + 1) % phrases.length;
       fresh.label.textContent = phrases[phraseIndex];
@@ -465,6 +607,7 @@
     function finish() {
       clearInterval(interval);
       if (fresh.node.parentNode) fresh.node.parentNode.removeChild(fresh.node);
+      if (skel.parentNode) skel.parentNode.removeChild(skel);
       state.busy = false;
       if (HH.fx) HH.fx.onThinkEnd();
     }
@@ -523,6 +666,7 @@
       state.ideasLang = null;
       state.ideasSource = 'demo';
       state.ideasLogIndex = state.log.length;
+      track('ai_error', { kind: kind || 'unknown' });
       push({ from: 'bot', text: null, fn: message });
       showResults('demo');
     });
@@ -552,8 +696,15 @@
     if (state.ideasLang && state.ideasLang !== HH.lang()) {
       push({ from: 'bot', text: HH.T.ideasLangNote });
     }
+    track('ideas_generated', { source: source || 'demo', count: (state.ideas || []).length });
     renderFollowup();
     if (HH.fx) HH.fx.onResults();
+    /* Для клавиатуры и скринридеров: переводим фокус на подборку. */
+    var last = els.log.lastElementChild;
+    if (last) {
+      last.setAttribute('tabindex', '-1');
+      try { last.focus({ preventScroll: true }); } catch (error) { /* ignore */ }
+    }
   }
 
   function renderIdeasInto(host) {
@@ -593,6 +744,9 @@
     actions.appendChild(copy);
     actions.appendChild(restart);
     host.appendChild(actions);
+
+    var note = dom.el('p', 'disclaimer', { text: HH.t('priceNote') });
+    host.appendChild(note);
   }
 
   function whoLabel() {
@@ -648,8 +802,49 @@
         '<span>' + HH.t(on ? 'savedIdea' : 'saveIdea') + '</span>';
       save.setAttribute('aria-pressed', on ? 'true' : 'false');
       save.classList.toggle('is-on', on);
+      track(on ? 'idea_saved' : 'idea_unsaved');
     });
     actions.appendChild(save);
+
+    /* Где купить — поиск по названию идеи, без партнёрских ссылок. */
+    var query = encodeURIComponent(HH.tr(idea.t) + ' купить');
+    var buy = dom.el('details', 'idea__buy');
+    var buySummary = dom.el('summary', 'idea__buy-summary');
+    buySummary.innerHTML = dom.icon('right') + '<span>' + HH.t('buyWhere') + '</span>';
+    buy.appendChild(buySummary);
+    var links = dom.el('div', 'idea__buy-links');
+    [
+      ['Ozon', 'https://www.ozon.ru/search/?text=' + query],
+      ['Wildberries', 'https://www.wildberries.ru/catalog/0/search.aspx?search=' + query],
+      ['Яндекс Маркет', 'https://market.yandex.ru/search?text=' + query]
+    ].forEach(function (pair) {
+      var link = dom.el('a', 'idea__buy-link', {
+        href: pair[1],
+        target: '_blank',
+        rel: 'noopener noreferrer'
+      });
+      link.textContent = pair[0];
+      link.setAttribute('data-track', 'buy_click');
+      links.appendChild(link);
+    });
+    buy.appendChild(links);
+    actions.appendChild(buy);
+
+    var calendar = dom.el('button', 'linkbtn', { type: 'button' });
+    calendar.innerHTML = dom.icon('calendar') + '<span>' + HH.t('addCalendar') + '</span>';
+    calendar.addEventListener('click', function () { addToCalendar(idea); });
+    actions.appendChild(calendar);
+
+    var share = dom.el('button', 'linkbtn', { type: 'button' });
+    share.innerHTML = dom.icon('share') + '<span>' + HH.t('shareIdea') + '</span>';
+    share.addEventListener('click', function () { shareIdea(idea); });
+    actions.appendChild(share);
+
+    var reject = dom.el('button', 'linkbtn idea__replace', { type: 'button' });
+    reject.innerHTML = dom.icon('spark') + '<span>' + HH.t('replaceIdea') + '</span>';
+    reject.addEventListener('click', function () { replaceIdea(index, card, reject); });
+    actions.appendChild(reject);
+
     card.appendChild(actions);
     return card;
   }
@@ -712,6 +907,7 @@
     });
     HH.copy(lines.join('\n')).then(function () {
       HH.toast(HH.t('copied'));
+      track('list_copied');
     });
   }
 
@@ -787,24 +983,41 @@
     }
 
     state.busy = true;
-    var node = thinkingNode();
-    node.label.textContent = HH.t('thinkingApi');
-    els.log.appendChild(node.node);
-    scrollToNode(node.node);
+    track('followup');
+    var context = { holidayId: holiday.id, ideas: state.ideas || [], question: text };
+    var streamNode = dom.el('div', 'msg msg--bot msg--streaming');
+    var streamBubble = dom.el('div', 'msg__bubble');
+    streamBubble.textContent = HH.t('thinkingApi') + '…';
+    streamNode.appendChild(streamBubble);
+    els.log.appendChild(streamNode);
+    scrollToNode(streamNode);
 
-    HH.ai.followup({
-      holidayId: holiday.id,
-      ideas: state.ideas || [],
-      question: text
-    }).then(function (answer) {
-      if (node.node.parentNode) node.node.parentNode.removeChild(node.node);
+    var got = '';
+
+    function fallback() {
+      if (streamNode.parentNode) streamNode.parentNode.removeChild(streamNode);
+      return HH.ai.followup(context).then(function (answer) {
+        state.busy = false;
+        push({ from: 'bot', text: answer || localAnswer(text) });
+        track('followup_answered');
+      }).catch(function () {
+        state.busy = false;
+        track('ai_error', { kind: 'followup' });
+        push({ from: 'bot', text: null, fn: function () { return localAnswer(text); } });
+      });
+    }
+
+    HH.ai.followupStream(context, function (chunk) {
+      got += chunk;
+      streamBubble.textContent = got;
+      if (isNearBottom()) scrollToNode(streamNode);
+    }).then(function (full) {
+      if (!got && full) streamBubble.textContent = full;
+      streamNode.classList.remove('msg--streaming');
       state.busy = false;
-      push({ from: 'bot', text: answer || localAnswer(text) });
+      track('followup_answered');
     }).catch(function () {
-      if (node.node.parentNode) node.node.parentNode.removeChild(node.node);
-      state.busy = false;
-      if (HH.ai.quota().source === 'server') HH.ai.probe(true).then(renderQuota);
-      push({ from: 'bot', text: null, fn: function () { return localAnswer(text); } });
+      fallback();
     });
   }
 
@@ -814,10 +1027,18 @@
     var quota = HH.ai.quota();
     els.quota.hidden = quota.source === 'demo';
     if (quota.source === 'demo') { els.quota.textContent = ''; return; }
-    els.quota.textContent = quota.remaining > 0
+    var text = quota.remaining > 0
       ? HH.t('quotaShort', { n: quota.remaining, m: quota.limit })
       : HH.t('quotaNone', { m: quota.limit });
+    if (quota.reset && quota.remaining <= 1) {
+      var reset = new Date(quota.reset);
+      var time = pad2(reset.getHours()) + ':' + pad2(reset.getMinutes());
+      text += ' · ' + HH.t('quotaReset', { time: time });
+    }
+    els.quota.textContent = text;
     els.quota.classList.toggle('is-empty', quota.remaining <= 0);
+    els.quota.setAttribute('role', 'status');
+    els.quota.setAttribute('aria-live', 'polite');
   }
 
   function bindFollowup() {

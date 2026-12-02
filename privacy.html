@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ru" data-lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Конфиденциальность · HappyHolidays</title>
+  <meta name="description" content="Что HappyHolidays хранит в браузере, как работает приватная статистика и ИИ-режим.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#0b0a09">
+  <link rel="canonical" href="https://happyholidays-leonid4d.netlify.app/privacy.html">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="stylesheet" href="assets/css/fonts.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/hub.css">
+  <style>
+    .legal { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding: clamp(28px, 5vw, 64px) var(--gutter) 64px; }
+    .legal h1 { font-family: 'Unbounded', var(--font-body); font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.05; letter-spacing: -.02em; margin: 0 0 10px; }
+    .legal__date { font-family: var(--font-mono); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: rgba(240, 233, 219, .45); margin-bottom: 32px; }
+    .legal h2 { font-family: var(--font-body); font-size: 1.12rem; margin: 28px 0 8px; color: #f5eddd; }
+    .legal p, .legal li { color: rgba(240, 233, 219, .72); line-height: 1.7; margin: 0 0 10px; }
+    .legal ul { margin: 0 0 12px 20px; list-style: disc; }
+    .legal a { color: #e3c274; text-decoration: underline; text-underline-offset: 3px; }
+    .legal hr { border: 0; border-top: 1px solid rgba(240, 233, 219, .14); margin: 40px 0; }
+    .legal__en { opacity: .92; }
+    .legal .top { margin-bottom: 26px; }
+  </style>
+</head>
+<body class="hub-page">
+  <header class="hub__top" style="padding-top:18px;padding-bottom:18px;">
+    <a class="brand" href="index.html">
+      <svg class="brand__logo" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+        <path d="M7.5 28V9.8A2.8 2.8 0 0 1 10.3 7h11.4a2.8 2.8 0 0 1 2.8 2.8V28"/>
+        <path d="M4.5 28h23"/>
+        <circle cx="20.4" cy="17.6" r="1.15" fill="currentColor" stroke="none"/>
+      </svg>
+      <span class="brand__name">HappyHolidays</span>
+    </a>
+    <div class="hub__tools">
+      <a class="topbar__btn" href="index.html">← Все праздники</a>
+    </div>
+  </header>
+
+  <main class="legal">
+    <div class="top"><a href="index.html">← Все праздники</a></div>
+    <h1>Конфиденциальность</h1>
+    <p class="legal__date">Обновлено: 2 декабря 2026</p>
+
+    <section lang="ru">
+      <p>HappyHolidays — статический сайт без регистрации и аккаунтов. Мы собираем минимум данных: только анонимную статистику использования, чтобы понимать, какие страницы и функции нужны людям.</p>
+
+      <h2>Что хранится в вашем браузере (localStorage)</h2>
+      <ul>
+        <li>выбранный язык интерфейса;</li>
+        <li>настройки ИИ: выбранный режим, модель и, если вы сами её указали, полная копия вашего API-ключа;</li>
+        <li>сохранённые идеи («Мои идеи»);</li>
+        <li>если вы пользуетесь личным ключом — счётчик запросов за сутки.</li>
+      </ul>
+      <p>Эти данные не покидают ваш браузер, кроме случаев, когда вы сами отправляете запрос через ИИ-режим.</p>
+
+      <h2>Анонимная статистика</h2>
+      <p>Мы считаем просмотры страниц и события: начало опроса, получение подборки, сохранение идеи, переход «купить», «поделиться», «в календарь», ошибки ИИ. Cookies не используются. IP-адрес не сохраняется: от него на сутки вычисляется короткий необратимый хеш, нужный только для приблизительного подсчёта уникальных посетителей. Содержимое ваших ответов и идей в статистику не попадает.</p>
+
+      <h2>ИИ-режим и DeepSeek</h2>
+      <p>Если ИИ-режим включён на этом сервере, ваш запрос (праздник, кому подарок, возраст, увлечения, бюджет, заметки) отправляется в API DeepSeek с сервера, а ключ хранится в переменной окружения и в браузер не попадает. Если вы ввели свой личный ключ, запрос уходит напрямую в api.deepseek.com. Обработка данных на стороне DeepSeek регулируется их политикой конфиденциальности.</p>
+
+      <h2>Лимит запросов</h2>
+      <p>Для ИИ действует лимит 5 запросов в сутки на посетителя. Он считается на сервере по хешу IP-адреса за календарные сутки UTC; сам IP не хранится. Демо-режим (локальная база идей) лимита не имеет.</p>
+
+      <h2>Как удалить свои данные</h2>
+      <p>Очистите данные сайта в настройках браузера — это удалит язык, настройки ИИ и сохранённые идеи. Серверная статистика хранит только числа и не позволяет восстановить, кто именно заходил.</p>
+
+      <h2>Контакты</h2>
+      <p>Вопросы и удаление данных: <a href="https://github.com/Leonid4D/HappyHolidays/issues" rel="noopener">issues в репозитории проекта</a>.</p>
+    </section>
+
+    <hr>
+
+    <section lang="en" class="legal__en">
+      <h1>Privacy</h1>
+      <p>HappyHolidays is a static site with no accounts. We collect the bare minimum: anonymous usage statistics, so we know which pages and features matter.</p>
+
+      <h2>What stays in your browser (localStorage)</h2>
+      <ul>
+        <li>the interface language you picked;</li>
+        <li>AI settings: mode, model, and — only if you typed it yourself — a copy of your API key;</li>
+        <li>saved ideas;</li>
+        <li>a daily request counter if you use your own key.</li>
+      </ul>
+      <p>This data does not leave your browser unless you send a request through AI mode yourself.</p>
+
+      <h2>Anonymous statistics</h2>
+      <p>We count page views and events: starting the questionnaire, receiving a set of ideas, saving an idea, “buy”, “share”, “calendar”, AI errors. No cookies. IP addresses are not stored: a short one-way hash is computed per day only to approximate unique visitors. Your answers and generated ideas are never part of the statistics.</p>
+
+      <h2>AI mode and DeepSeek</h2>
+      <p>When AI mode is enabled on this server, your brief (holiday, recipient, age, interests, budget, notes) is sent to the DeepSeek API from the server, and the key stays in an environment variable — it never reaches the browser. If you enter your own key, the request goes directly to api.deepseek.com. DeepSeek’s handling of data is governed by their privacy policy.</p>
+
+      <h2>Request limits</h2>
+      <p>AI is limited to 5 requests per visitor per day. The counter lives on the server, keyed by a hash of the IP address for a UTC day; the raw IP is not stored. Demo mode (local idea library) has no limit.</p>
+
+      <h2>Deleting your data</h2>
+      <p>Clear this site’s data in your browser settings to remove the language, AI settings and saved ideas. Server statistics contain only numbers and cannot be traced back to a person.</p>
+
+      <h2>Contact</h2>
+      <p>Questions or data removal: <a href="https://github.com/Leonid4D/HappyHolidays/issues" rel="noopener">the project repository issues</a>.</p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="foot__inner">
+      <p>HappyHolidays · 2026</p>
+      <p class="foot__meta"><a href="index.html">Все праздники</a></p>
+    </div>
+  </footer>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/analytics.js"></script>
+</body>
+</html>

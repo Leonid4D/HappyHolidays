@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>OG card</title>
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+  body {
+    background:
+      radial-gradient(90% 80% at 62% 8%, rgba(216, 168, 96, .16), transparent 62%),
+      radial-gradient(120% 110% at 50% 40%, transparent 40%, rgba(0, 0, 0, .7) 100%),
+      #0b0a09;
+    color: #f0e9db;
+    font-family: 'Golos Text', sans-serif;
+    padding: 56px 64px;
+    display: flex;
+    gap: 56px;
+    position: relative;
+  }
+  .left { width: 660px; display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 12px; font-weight: 600; font-size: 22px; letter-spacing: .01em; }
+  .brand svg { width: 30px; height: 30px; }
+  .brand .tag {
+    margin-left: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: rgba(240, 233, 219, .38);
+  }
+  h1 {
+    font-family: 'Unbounded', sans-serif;
+    font-weight: 700;
+    font-size: 92px;
+    line-height: .95;
+    letter-spacing: -.04em;
+    margin: 74px 0 0;
+    color: #f5eddd;
+  }
+  .lead {
+    margin-top: 22px;
+    font-size: 24px;
+    line-height: 1.4;
+    color: rgba(240, 233, 219, .72);
+    max-width: 540px;
+  }
+  .footer {
+    margin-top: auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: rgba(240, 233, 219, .38);
+  }
+  .doors { position: relative; flex: 1; display: flex; gap: 22px; align-items: flex-end; }
+  .door { position: relative; flex: 1; border-radius: 4px 4px 2px 2px; background: #17130e; padding: 8px; box-shadow: 0 40px 70px -40px #000; }
+  .door::before {
+    content: '';
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    background:
+      linear-gradient(90deg, rgba(0,0,0,.34), transparent 16%, transparent 84%, rgba(0,0,0,.4)),
+      repeating-linear-gradient(92deg, rgba(255,255,255,.022) 0 1px, transparent 1px 11px),
+      linear-gradient(178deg, var(--a), var(--b) 78%, var(--c));
+  }
+  .door::after {
+    content: '';
+    position: absolute;
+    left: 12%;
+    right: 12%;
+    bottom: 3px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--l);
+    filter: blur(2px);
+  }
+  .door.ny { height: 430px; --a: #1d3a44; --b: #142c34; --c: #0d1f26; --l: #9fd8f2; }
+  .door.bd { height: 470px; --a: #b9543a; --b: #9c412c; --c: #7a2f1f; --l: #f4b072; }
+  .door.f23 { height: 410px; --a: #4d5236; --b: #3c4128; --c: #2b2f1c; --l: #e8b659; }
+  .door span {
+    position: absolute;
+    left: 50%;
+    bottom: 42%;
+    transform: translateX(-50%);
+    width: 52%;
+    height: 88px;
+    border-radius: 50% 50% 3px 3px / 30% 30% 3px 3px;
+    box-shadow: inset 0 0 0 3px rgba(0,0,0,.45), 0 0 26px -6px var(--l);
+    background: var(--w);
+  }
+  .door.ny span { background: linear-gradient(180deg, #071019, #0d1c2b 55%, #16324a); }
+  .door.bd span { background: linear-gradient(180deg, #fff6e6, #ffe6c4 60%, #f6c9a0); }
+  .door.f23 span { background: linear-gradient(180deg, #211f14, #3a3418 60%, #5a4d22); border-radius: 3px; box-shadow: inset 0 0 0 3px rgba(0,0,0,.5), 0 0 22px -6px var(--l); }
+</style>
+</head>
+<body>
+  <div class="left">
+    <div class="brand">
+      <svg viewBox="0 0 64 64" fill="none"><path d="M16 52V22a5 5 0 0 1 5-5h22a5 5 0 0 1 5 5v30" stroke="#c9a227" stroke-width="3.4" stroke-linecap="round"/><path d="M21 52V25.5a2.5 2.5 0 0 1 2.5-2.5h17a2.5 2.5 0 0 1 2.5 2.5V52" fill="#14262e"/><circle cx="38.5" cy="39" r="2" fill="#e3c274"/><path d="M12 52h40" stroke="#e3c274" stroke-width="3.4" stroke-linecap="round"/><path d="M22 52h20" stroke="#9fd8f2" stroke-width="4" stroke-linecap="round" opacity=".8"/></svg>
+      HappyHolidays
+      <span class="tag">мастерская идей подарков</span>
+    </div>
+    <h1>Что<br>подарить?</h1>
+    <p class="lead">Выберите праздник — пять вопросов о человеке и шесть идей с ценой и причиной.</p>
+    <div class="footer">
+      <span>5 вопросов · 6 идей</span>
+      <span>без регистрации</span>
+    </div>
+  </div>
+  <div class="doors">
+    <div class="door ny"><span></span></div>
+    <div class="door bd"><span></span></div>
+    <div class="door f23"><span></span></div>
+  </div>
+</body>
+</html>

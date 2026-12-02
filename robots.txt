@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /tools/
+
+Sitemap: https://happyholidays-leonid4d.netlify.app/sitemap.xml

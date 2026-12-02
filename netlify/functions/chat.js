@@ -15,7 +15,8 @@
 
 const API_URL = 'https://api.deepseek.com/chat/completions';
 const MODEL = process.env.DEEPSEEK_MODEL || 'deepseek-flash';
-const DAILY_LIMIT = 5;
+const DAILY_LIMIT = Math.max(1, Math.min(100, Number(process.env.AI_DAILY_LIMIT) || 5));
+const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 48 * 1024;
 const MAX_MESSAGES = 12;
 const MAX_MESSAGE_CHARS = 9000;
@@ -75,6 +76,20 @@ async function storeSet(key, value) {
   }
 }
 
+/* Сырое чтение: кэш хранит JSON-строки, а не числа. */
+async function storeGetRaw(key) {
+  const blob = await blobStore();
+  if (blob) {
+    try {
+      return await blob.get(key);
+    } catch (error) {
+      /* падаем в память */
+    }
+  }
+  const value = memStore.get(key);
+  return value === undefined ? null : String(value);
+}
+
 /* --------------------------------------------------------------- утилиты */
 function hashCode(input) {
   let hash = 2166136261;
@@ -97,6 +112,30 @@ function nextReset() {
 
 function usageKey(ip) {
   return `quota:${dayKey()}:${hashCode(ip)}`;
+}
+
+/* ---------------------------------------------------------------- кэш */
+function cacheKey(messages) {
+  return 'cache:' + hashCode(JSON.stringify(messages));
+}
+
+async function readCache(messages) {
+  const raw = await storeGetRaw(cacheKey(messages));
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.ts || !parsed.text) return null;
+    if (Date.now() - parsed.ts > CACHE_TTL_MS) return null;
+    return parsed.text;
+  } catch (error) {
+    return null;
+  }
+}
+
+async function writeCache(messages, text) {
+  try {
+    await storeSet(cacheKey(messages), JSON.stringify({ ts: Date.now(), text: text.slice(0, 60000) }));
+  } catch (error) { /* кэш не критичен */ }
 }
 
 async function readUsage(ip) {
@@ -239,16 +278,35 @@ export default async (request) => {
     return json(403, { error: { message: 'This endpoint serves HappyHolidays only' } });
   }
 
+  const wantsJson = !!(body.response_format && body.response_format.type === 'json_object');
+  const wantsStream = body.stream === true;
+
+  /* Кэш одинаковых подборок: не тратит ни лимит посетителя, ни деньги. */
+  if (!wantsStream && wantsJson) {
+    const cached = await readCache(cleanMessages);
+    if (cached) {
+      const used = await readUsage(ip);
+      return new Response(cached, {
+        status: 200,
+        headers: {
+          ...CORS,
+          ...quotaHeaders(Math.max(0, DAILY_LIMIT - used), reset),
+          'Content-Type': 'application/json; charset=utf-8',
+          'X-HH-Cache': 'hit',
+          'Cache-Control': 'no-store'
+        }
+      });
+    }
+  }
+
   const payload = {
     model: MODEL,
     messages: cleanMessages,
     temperature: clamp(body.temperature, 0, 2, 1.05),
     max_tokens: Math.round(clamp(body.max_tokens, 100, 3000, 1800)),
-    stream: false
+    stream: wantsStream
   };
-  if (body.response_format && body.response_format.type === 'json_object') {
-    payload.response_format = { type: 'json_object' };
-  }
+  if (wantsJson) payload.response_format = { type: 'json_object' };
 
   const counted = await bumpUsage(ip, 1);
   const remaining = Math.max(0, DAILY_LIMIT - counted);
@@ -267,10 +325,10 @@ export default async (request) => {
       signal: controller.signal
     });
     clearTimeout(timer);
-    const text = await response.text();
 
     /* Неудачный вызов модели не должен съедать дневной лимит. */
-    if (response.status >= 500 || response.status === 429) {
+    if (!response.ok) {
+      const text = await response.text();
       const refunded = await bumpUsage(ip, -1);
       return new Response(text, {
         status: response.status,
@@ -283,12 +341,30 @@ export default async (request) => {
       });
     }
 
+    if (wantsStream) {
+      return new Response(response.body, {
+        status: 200,
+        headers: {
+          ...CORS,
+          ...quotaHeaders(remaining, reset),
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'X-HH-Cache': 'miss',
+          'Cache-Control': 'no-store',
+          'X-Accel-Buffering': 'no'
+        }
+      });
+    }
+
+    const text = await response.text();
+    if (wantsJson) await writeCache(cleanMessages, text);
+
     return new Response(text, {
-      status: response.status,
+      status: 200,
       headers: {
         ...CORS,
         ...quotaHeaders(remaining, reset),
         'Content-Type': 'application/json; charset=utf-8',
+        'X-HH-Cache': 'miss',
         'Cache-Control': 'no-store'
       }
     });

@@ -36,7 +36,9 @@
         check: '<path d="M4 12.5l5 5L20 6.5"/>',
         bookmark: '<path d="M6 4h12v17l-6-4.2L6 21Z"/>',
         spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/>',
-        trash: '<path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/>'
+        trash: '<path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/>',
+        calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+        share: '<path d="M12 16V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/>'
       };
       return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" ' +
         'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
@@ -98,6 +100,7 @@
     updateServerStatus();
     if (HH.chat) HH.chat.relocalize();
     if (HH.hub) HH.hub.render();
+    if (HH.track) HH.track('lang_switched', { lang: lang });
   }
   HH.switchLang = switchLang;
 
@@ -326,6 +329,7 @@
     dom.qsa('[data-open-settings]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         fillFromSettings();
+        if (HH.track) HH.track('settings_opened');
         if (typeof dialog.showModal === 'function') dialog.showModal();
         else dialog.setAttribute('open', '');
       });

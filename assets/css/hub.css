@@ -427,6 +427,7 @@
   --door-window: linear-gradient(180deg, #071019, #0d1c2b 55%, #16324a);
   --door-particles: radial-gradient(circle, rgba(236, 248, 255, .95) 0 1.4px, transparent 1.6px);
   --door-particle-size: 22px 30px;
+  view-transition-name: hh-ny;
 }
 
 .door--bd {
@@ -440,6 +441,7 @@
     radial-gradient(circle at 70% 60%, #1f4ce0 0 1.8px, transparent 2.2px),
     radial-gradient(circle at 45% 80%, #f2b324 0 2px, transparent 2.4px);
   --door-particle-size: 34px 40px;
+  view-transition-name: hh-bd;
 }
 
 .door--f23 {
@@ -451,6 +453,7 @@
   --door-particles:
     radial-gradient(circle, rgba(232, 182, 89, .9) 0 1.2px, transparent 1.6px);
   --door-particle-size: 14px 14px;
+  view-transition-name: hh-f23;
 }
 
 .door--f23 .door__window {

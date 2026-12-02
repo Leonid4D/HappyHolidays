@@ -127,6 +127,7 @@
   font-size: clamp(2.5rem, 6vw, 4.3rem);
   color: #f0ead9;
   text-shadow: 0 16px 40px rgba(0, 0, 0, .8);
+  view-transition-name: hh-f23;
 }
 
 .theme-feb23 .holiday-hero__line { color: var(--ink-2); max-width: 40ch; }

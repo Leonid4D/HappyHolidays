@@ -222,6 +222,50 @@
       });
 
       return { ideas: ideas, fallbackBand: ideas.length ? ideas[0].b : budget };
+    },
+
+    /* Одна новая идея вместо забракованной: исключает уже показанные названия. */
+    drawOne: function (answers, holidayId, seed, exclude) {
+      var all = window.HH_IDEAS || [];
+      var rand = mulberry32((seed || 1) + 7919);
+      var budget = answers.budget == null ? 1 : answers.budget;
+      var banned = (exclude || []).map(function (title) { return String(title).toLowerCase(); });
+      var rows = [];
+
+      all.forEach(function (idea, idx) {
+        if (!idea.h || idea.h.indexOf(holidayId) < 0) return;
+        var band = typeof idea.b === 'number' ? idea.b : 1;
+        if (band > budget) return;
+        if (answers.who === 'child' && idea.who && idea.who.indexOf('child') < 0) return;
+        if (banned.indexOf(String(HH.tr(idea.t)).toLowerCase()) >= 0) return;
+
+        var score = 0;
+        if (answers.who && idea.who && idea.who.indexOf(answers.who) >= 0) score += 1.9;
+        var hits = 0;
+        answers.interests.forEach(function (tag) { if (idea.tags.indexOf(tag) >= 0) hits++; });
+        score += hits * 4.2;
+        answers.vibes.forEach(function (vibeId) {
+          var vibe = HH.VIBE_BY_ID[vibeId];
+          if (vibe && vibe.kinds.indexOf(idea.kind) >= 0) score += 1.2;
+        });
+        score += rand();
+        rows.push({ idea: idea, score: score, idx: idx });
+      });
+
+      if (!rows.length) return null;
+      rows.sort(function (a, b) { return b.score - a.score; });
+      var pick = rows[0];
+      return {
+        id: 'demo-one-' + pick.idx + '-' + Date.now(),
+        t: pick.idea.t,
+        d: pick.idea.d,
+        why: personalWhy(pick.idea, answers, pick.idx),
+        tip: pick.idea.tip,
+        b: typeof pick.idea.b === 'number' ? pick.idea.b : 1,
+        kind: pick.idea.kind || 'thing',
+        tags: pick.idea.tags || [],
+        source: 'demo'
+      };
     }
   };
 })(window.HH);

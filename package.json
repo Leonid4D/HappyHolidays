@@ -1,0 +1,14 @@
+{
+  "name": "happyholidays",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Мастерская идей подарков: статический сайт и Netlify-функции",
+  "scripts": {
+    "test": "node --test tests/",
+    "check": "node --check assets/js/data.js && node --check assets/js/engine.js && node --check assets/js/deepseek.js && node --check assets/js/chat.js && node --check assets/js/app.js && node --check assets/js/fx.js && node --check assets/js/analytics.js && node --check netlify/functions/chat.js && node --check netlify/functions/track.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

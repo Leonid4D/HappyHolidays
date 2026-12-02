@@ -7,7 +7,7 @@
 
   var STORE_KEY = 'hh.ai';
   var DIRECT_API = 'https://api.deepseek.com';
-  var DAILY_LIMIT = 5;
+  var DAILY_LIMIT = Math.max(1, Number((window.HH_CONFIG || {}).aiDailyLimit) || 5);
   var DEFAULT = { mode: 'auto', key: '', model: 'deepseek-flash', remember: true };
   var memory = null;
 
@@ -281,7 +281,20 @@
     return [];
   }
 
-  function normalizeIdeas(payload, answers, lang) {
+  /* Пост-фильтр ответа модели: военная тематика на 23 февраля и пустые идеи. */
+  var BANNED_FEB23 = /защитник|солдат|арми[ияю]|военн|войн|оруж|камуфляж|медал|фронт|побед|боев|спецназ|танк|патрон|стрел|парад|казарм/i;
+
+  function passesFilter(idea, holidayId) {
+    if (!idea || !idea.t || !idea.why) return false;
+    if (String(idea.t).length > 140 || String(idea.why).length > 700) return false;
+    if (holidayId === 'feb23') {
+      var text = idea.t + ' ' + idea.why + ' ' + (idea.tip || '');
+      if (BANNED_FEB23.test(text)) return false;
+    }
+    return true;
+  }
+
+  function normalizeIdeas(payload, answers, lang, holidayId) {
     var raw = payload && (payload.ideas || payload.gifts || payload.items);
     if (!Array.isArray(raw) || !raw.length) return null;
     var kinds = ['thing', 'experience', 'diy', 'subscription', 'together'];
@@ -293,7 +306,7 @@
       if (!title || !why) return;
       var kind = String(item.kind || item.type || 'thing').toLowerCase();
       if (kinds.indexOf(kind) < 0) kind = 'thing';
-      out.push({
+      var idea = {
         id: 'api-' + Date.now() + '-' + index,
         t: String(title),
         why: String(why),
@@ -304,7 +317,8 @@
         tags: arrayOf(item.tags),
         source: 'api',
         lang: lang
-      });
+      };
+      if (passesFilter(idea, holidayId)) out.push(idea);
     });
     return out.length ? out : null;
   }
@@ -347,6 +361,95 @@
     ];
   }
 
+  /* ------------------------------------------------------- стриминг (SSE) */
+  function streamRequest(messages, options) {
+    var settings = read();
+    options = options || {};
+    if (settings.mode === 'demo') return Promise.reject(err('demo', 'demo'));
+    return probeProxy().then(function (state) {
+      if (state.ok) {
+        return fetch(proxyUrl(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: settings.model,
+            messages: messages,
+            temperature: options.temperature || 1.1,
+            max_tokens: options.maxTokens || 700,
+            stream: true
+          })
+        });
+      }
+      if (settings.key) {
+        if (directRemaining() <= 0) throw err('limit', 'daily limit', { remaining: 0, reset: 0 });
+        consumeDirect();
+        emitQuota();
+        return fetch(DIRECT_API + '/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + settings.key
+          },
+          body: JSON.stringify({
+            model: settings.model,
+            messages: messages,
+            temperature: options.temperature || 1.1,
+            max_tokens: options.maxTokens || 700,
+            stream: true
+          })
+        });
+      }
+      throw err('nokey', 'no transport');
+    }).then(function (response) {
+      if (!response.ok) {
+        return response.text().then(function (text) {
+          var data = null;
+          try { data = text ? JSON.parse(text) : null; } catch (error) { /* ignore */ }
+          var message = (data && data.error && data.error.message) || ('HTTP ' + response.status);
+          throw err(response.status === 429 ? 'limit' : 'api', message, { status: response.status });
+        });
+      }
+      return response;
+    });
+  }
+
+  function consumeSSE(response, onChunk) {
+    if (!response.body || !response.body.getReader) {
+      return response.text().then(function () { throw err('parse', 'stream unsupported'); });
+    }
+    var reader = response.body.getReader();
+    var decoder = new TextDecoder('utf-8');
+    var buffer = '';
+    var full = '';
+
+    function pump() {
+      return reader.read().then(function (chunk) {
+        if (chunk.done) return full;
+        buffer += decoder.decode(chunk.value, { stream: true });
+        var events = buffer.split('\n\n');
+        buffer = events.pop() || '';
+        events.forEach(function (event) {
+          event.split('\n').forEach(function (line) {
+            if (line.indexOf('data:') !== 0) return;
+            var data = line.slice(5).trim();
+            if (!data || data === '[DONE]') return;
+            try {
+              var parsed = JSON.parse(data);
+              var delta = parsed.choices && parsed.choices[0] && parsed.choices[0].delta &&
+                parsed.choices[0].delta.content;
+              if (delta) {
+                full += delta;
+                if (onChunk) onChunk(delta);
+              }
+            } catch (error) { /* пропускаем битый чанк */ }
+          });
+        });
+        return pump();
+      });
+    }
+    return pump();
+  }
+
   /* ---------------------------------------------------------------- API */
   var api = {
     settings: read,
@@ -382,9 +485,50 @@
       }).then(function (data) {
         var payload = extractJson(contentOf(data));
         if (!payload) throw err('parse', 'parse');
-        var list = normalizeIdeas(payload, answers, lang);
+        var list = normalizeIdeas(payload, answers, lang, holidayId);
         if (!list) throw err('parse', 'parse');
         return { intro: payload.intro ? String(payload.intro) : '', ideas: list, lang: lang };
+      });
+    },
+
+    /* Одна замена для забракованной идеи. */
+    oneIdea: function (answers, holidayId, excludeTitles) {
+      var lang = HH.lang();
+      var messages = promptFor(answers, holidayId, lang);
+      var exclude = (excludeTitles || []).slice(0, 8).join('; ');
+      var extra = lang === 'ru'
+        ? ' Верни JSON {"idea":{"title":"...","price":"...","kind":"thing|experience|diy|subscription|together","why":"...","tip":"..."}} — ровно одну новую идею, не повторяй: ' + exclude
+        : ' Return JSON {"idea":{"title":"...","price":"...","kind":"thing|experience|diy|subscription|together","why":"...","tip":"..."}} — exactly one new idea, do not repeat: ' + exclude;
+      return modelRequest([
+        messages[0],
+        { role: 'user', content: messages[1].content + extra }
+      ], { json: true, temperature: 1.1, maxTokens: 900 }).then(function (data) {
+        var payload = extractJson(contentOf(data));
+        var single = payload && (payload.idea || (Array.isArray(payload.ideas) && payload.ideas[0]));
+        if (!single) throw err('parse', 'parse');
+        var list = normalizeIdeas({ ideas: [single] }, answers, lang, holidayId);
+        if (!list) throw err('parse', 'parse');
+        return list[0];
+      });
+    },
+
+    /* Стриминг ответа на вопрос по идеям: текст появляется по мере генерации. */
+    followupStream: function (context, onChunk) {
+      var lang = HH.lang();
+      var holiday = HH.HOLIDAYS[context.holidayId];
+      var ideaLines = context.ideas.map(function (idea) {
+        return '- ' + HH.tr(idea.t) + ' (' + (idea.priceText || HH.BUDGET_LABEL(idea.b)) + '): ' + HH.tr(idea.why);
+      }).join('\n');
+      var system = lang === 'ru'
+        ? 'Ты — HappyHolidays, помощник по подаркам. Не используй военную и армейскую символику. Отвечай коротко (2–4 предложения), по делу, без эмодзи. Праздник: ' + HH.tr(holiday.name) + '.'
+        : 'You are HappyHolidays, a gift-ideas assistant. Never use military or army imagery. Answer in 2–4 sentences, concretely, no emoji. Holiday: ' + HH.tr(holiday.name) + '.';
+      var user = (context.question || '') + '\n\n' +
+        (lang === 'ru' ? 'Уже предложенные идеи:\n' : 'Ideas already suggested:\n') + ideaLines;
+      return streamRequest([
+        { role: 'system', content: system },
+        { role: 'user', content: user }
+      ], { temperature: 1.1, maxTokens: 700 }).then(function (response) {
+        return consumeSSE(response, onChunk);
       });
     },
 

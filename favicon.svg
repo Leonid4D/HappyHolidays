@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="HappyHolidays">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#17140f"/>
+      <stop offset="1" stop-color="#0b0a09"/>
+    </linearGradient>
+    <linearGradient id="door" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1e3a44"/>
+      <stop offset="1" stop-color="#0e1f26"/>
+    </linearGradient>
+    <linearGradient id="light" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9fd8f2"/>
+      <stop offset="1" stop-color="#f2c069"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#wall)"/>
+  <path d="M16 52V22a5 5 0 0 1 5-5h22a5 5 0 0 1 5 5v30" fill="none" stroke="#c9a227" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M21 52V25.5a2.5 2.5 0 0 1 2.5-2.5h17a2.5 2.5 0 0 1 2.5 2.5V52" fill="url(#door)" stroke="none"/>
+  <circle cx="38.5" cy="39" r="1.8" fill="#e3c274"/>
+  <path d="M22 50.2h20" stroke="url(#light)" stroke-width="3.6" stroke-linecap="round" opacity=".92"/>
+  <path d="M12 52h40" stroke="#e3c274" stroke-width="2.4" stroke-linecap="round"/>
+</svg>
