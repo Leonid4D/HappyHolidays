@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ru" data-lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HappyHolidays — что подарить на праздник</title>
+  <meta name="description" content="Мастерская идей подарков: выберите праздник, ответьте на пять вопросов о человеке — получите шесть идей с ценой и причиной.">
+  <meta name="theme-color" content="#0b0a09">
+  <meta property="og:title" content="HappyHolidays — что подарить на праздник">
+  <meta property="og:type" content="website">
+  <link rel="preload" href="assets/fonts/unbounded-cyrillic-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/golos-text-cyrillic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/fonts.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/hub.css">
+</head>
+<body class="hub-page" data-title-key="titleHub" data-desc-key="descHub">
+  <a class="skip-link" href="#doors" data-i18n="skipToDoors"></a>
+
+  <div class="hub">
+    <header class="hub__top">
+      <a class="brand" href="index.html">
+        <svg class="brand__logo" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <path d="M7.5 28V9.8A2.8 2.8 0 0 1 10.3 7h11.4a2.8 2.8 0 0 1 2.8 2.8V28"/>
+          <path d="M4.5 28h23"/>
+          <circle cx="20.4" cy="17.6" r="1.15" fill="currentColor" stroke="none"/>
+          <path d="M12 28v-2.6" opacity=".45"/>
+        </svg>
+        <span class="brand__name">HappyHolidays</span>
+        <span class="brand__note" data-i18n="brandNote"></span>
+      </a>
+
+      <div class="hub__tools">
+        <div class="lang" role="group" data-i18n-aria="languageLabel">
+          <button type="button" class="lang__btn" data-lang-btn="ru">RU</button>
+          <button type="button" class="lang__btn" data-lang-btn="en">EN</button>
+        </div>
+        <button type="button" class="topbar__btn" data-open-settings data-icon="gear">
+          <span class="label" data-i18n="settings"></span>
+          <span class="badge" id="aiBadge">demo</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="hub__main">
+      <section class="hub__intro">
+        <h1 class="hub__title" data-i18n="hubTitle">Что подарить?</h1>
+        <p class="hub__lead" data-i18n="hubLead"></p>
+        <p class="hub__mech" data-i18n="mechLine"></p>
+
+        <div class="clock">
+          <span class="clock__label" data-i18n="nearestLabel"></span>
+          <div class="clock__row">
+            <span class="clock__days" id="hubDays">—</span>
+            <span class="clock__text" id="hubCountdownText"></span>
+          </div>
+          <span class="clock__today" id="hubToday"></span>
+        </div>
+      </section>
+
+      <nav class="doors" id="doors" data-i18n-aria="doorsAria">
+        <a class="door door--ny" href="novy-god.html">
+          <span class="door__frame">
+            <span class="door__spill"></span>
+            <span class="door__panel">
+              <span class="door__window"></span>
+              <span class="door__note" data-i18n="doorNoteNY"></span>
+              <span class="door__plate">
+                <span class="door__name" data-i18n="nyName"></span>
+                <span class="door__date" data-i18n="nyDate"></span>
+              </span>
+              <span class="door__go"><span data-i18n="openDoor"></span> →</span>
+            </span>
+          </span>
+          <span class="door__pool"></span>
+        </a>
+
+        <a class="door door--bd" href="den-rozhdeniya.html">
+          <span class="door__frame">
+            <span class="door__spill"></span>
+            <span class="door__panel">
+              <span class="door__window"></span>
+              <span class="door__note" data-i18n="doorNoteBD"></span>
+              <span class="door__plate">
+                <span class="door__name" data-i18n="bdName"></span>
+                <span class="door__date" data-i18n="bdDate"></span>
+              </span>
+              <span class="door__go"><span data-i18n="openDoor"></span> →</span>
+            </span>
+          </span>
+          <span class="door__pool"></span>
+        </a>
+
+        <a class="door door--f23" href="23-fevralya.html">
+          <span class="door__frame">
+            <span class="door__spill"></span>
+            <span class="door__panel">
+              <span class="door__window"></span>
+              <span class="door__note" data-i18n="doorNote23"></span>
+              <span class="door__plate">
+                <span class="door__name" data-i18n="f23Name"></span>
+                <span class="door__date" data-i18n="f23Date"></span>
+              </span>
+              <span class="door__go"><span data-i18n="openDoor"></span> →</span>
+            </span>
+          </span>
+          <span class="door__pool"></span>
+        </a>
+      </nav>
+    </main>
+
+    <section class="hub__how" aria-labelledby="hubHowTitle">
+      <h2 class="hub__how-title" id="hubHowTitle" data-i18n="hubHowTitle"></h2>
+      <ol class="hub__how-list">
+        <li class="how"><span class="how__num">01</span><p data-i18n="hubHow1"></p></li>
+        <li class="how"><span class="how__num">02</span><p data-i18n="hubHow2"></p></li>
+        <li class="how"><span class="how__num">03</span><p data-i18n="hubHow3"></p></li>
+      </ol>
+    </section>
+
+    <section class="hub__soon">
+      <h2 class="hub__soon-title" data-i18n="soonTitle"></h2>
+      <p class="hub__soon-list" data-i18n="soonList"></p>
+    </section>
+
+    <footer class="foot">
+      <div class="foot__inner">
+        <p data-i18n="footerNote"></p>
+        <p class="foot__meta" data-i18n="footerMode"></p>
+      </div>
+    </footer>
+  </div>
+
+  <dialog class="settings" id="settingsDialog" aria-labelledby="settingsTitle">
+    <form class="settings__form" id="settingsForm" novalidate>
+      <div class="settings__head">
+        <h2 class="settings__title" id="settingsTitle" data-i18n="settingsTitle"></h2>
+        <button type="button" class="topbar__btn" data-close-settings data-icon="close" data-i18n-aria="close"></button>
+      </div>
+      <p class="settings__intro" data-i18n="settingsIntro"></p>
+
+      <div class="settings__block">
+        <div class="settings__legend" data-i18n="serverLabel"></div>
+        <div class="settings__server" id="aiServerStatus">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="aiServerText">—</span>
+        </div>
+      </div>
+
+      <div class="settings__block">
+        <div class="settings__modes">
+          <label class="mode">
+            <input type="radio" name="aiMode" value="auto">
+            <span class="mode__text">
+              <span class="mode__name" data-i18n="modeAuto"></span>
+              <span class="mode__note" data-i18n="modeAutoDesc"></span>
+            </span>
+          </label>
+          <label class="mode">
+            <input type="radio" name="aiMode" value="demo">
+            <span class="mode__text">
+              <span class="mode__name" data-i18n="modeDemo"></span>
+              <span class="mode__note" data-i18n="modeDemoDesc"></span>
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <div class="settings__block">
+        <div class="settings__legend" data-i18n="apiKeyLabel"></div>
+        <div class="settings__row">
+          <input class="field__input" id="aiKey" type="password" placeholder="sk-…" autocomplete="off" spellcheck="false">
+          <button type="button" class="btn btn--ghost" id="aiCheck" data-i18n="checkKey"></button>
+        </div>
+        <div class="settings__hint" data-i18n="keyOptional"></div>
+        <label class="settings__check">
+          <input type="checkbox" id="aiRemember">
+          <span data-i18n="rememberKey"></span>
+        </label>
+        <div class="settings__hint" data-i18n="quotaSettings"></div>
+        <div class="settings__status" id="aiStatus" role="status" aria-live="polite"></div>
+      </div>
+
+      <div class="settings__block">
+        <div class="settings__legend" data-i18n="modelLabel"></div>
+        <input class="field__input" id="aiModel" list="aiModelList" autocomplete="off" spellcheck="false" value="deepseek-flash">
+        <datalist id="aiModelList"></datalist>
+      </div>
+
+      <p class="settings__privacy" data-i18n="privacyNote"></p>
+
+      <div class="settings__foot">
+        <button type="button" class="btn btn--ghost" data-close-settings data-i18n="cancel"></button>
+        <button type="submit" class="btn btn--primary" data-i18n="saveSettings"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/deepseek.js"></script>
+  <script src="assets/js/fx.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

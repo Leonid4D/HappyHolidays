@@ -1,0 +1,14 @@
+# секреты и локальные настройки — никогда
+.env
+.env.*
+*.local.js
+*.local.json
+
+# временные файлы разработки
+_api-test.json
+*.log
+node_modules/
+
+# служебное
+.DS_Store
+Thumbs.db

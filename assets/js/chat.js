@@ -1,0 +1,926 @@
+/* HappyHolidays — движок чата: пять шагов, подборка идей, вопросы по ней.
+   Один и тот же код на всех страницах праздников; тема задаётся CSS. */
+(function (HH) {
+  'use strict';
+
+  var dom = null; /* подхватывается в init: app.js может загрузиться позже */
+  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  var els = {};
+  var holiday = null;
+  var state = null;
+
+  var QUESTIONS = [
+    { key: 'who', text: 'whoQ' },
+    { key: 'age', text: 'ageQ' },
+    { key: 'interests', text: 'interestsQ', sub: 'interestsHint' },
+    { key: 'budget', text: 'budgetQ' },
+    { key: 'vibe', text: 'vibeQ', sub: 'vibeHint' }
+  ];
+
+  /* --------------------------------------------------------------- утиль */
+  function emptyAnswers() {
+    return {
+      who: null, name: '', age: null, interests: [], customInterest: '',
+      budget: null, vibes: [], notes: ''
+    };
+  }
+
+  function whoOption(id) {
+    var list = holiday.who || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  function ageOption(id) {
+    var list = HH.AGES;
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  function scrollToNode(node) {
+    if (!node) return;
+    if (reduceMotion) {
+      node.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    var rect = node.getBoundingClientRect();
+    var below = rect.bottom > window.innerHeight - 80;
+    if (below) node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+
+  function isNearBottom() {
+    return window.innerHeight + window.scrollY >= document.body.scrollHeight - 260;
+  }
+
+  /* ---------------------------------------------------------- сообщения */
+  function resolveText(entry) {
+    if (entry.fn) return entry.fn();
+    return HH.tr(entry.text);
+  }
+
+  function messageNode(entry) {
+    var wrap = dom.el('div', 'msg msg--' + entry.from);
+    if (entry.type === 'ideas') {
+      var wide = dom.el('div', 'msg__bubble msg__bubble--wide');
+      renderIdeasInto(wide);
+      wrap.appendChild(wide);
+      return wrap;
+    }
+    if (entry.type === 'question') wrap.classList.add('msg--question');
+    var bubble = dom.el('div', 'msg__bubble');
+    var text = resolveText(entry);
+    bubble.textContent = text;
+    if (entry.sub) {
+      bubble.appendChild(dom.el('span', 'msg__sub', { text: HH.tr(entry.sub) }));
+    }
+    wrap.appendChild(bubble);
+    return wrap;
+  }
+
+  function appendEntry(entry) {
+    var node = messageNode(entry);
+    if (entry.type === 'ideas') node.classList.add('msg--ideas');
+    els.log.appendChild(node);
+    state.nodes.push(node);
+    if (isNearBottom()) scrollToNode(node);
+    return node;
+  }
+
+  function push(entry) {
+    state.log.push(entry);
+    return appendEntry(entry);
+  }
+
+  function truncateLogTo(index) {
+    while (state.log.length > index) {
+      state.log.pop();
+      var node = state.nodes.pop();
+      if (node && node.parentNode) node.parentNode.removeChild(node);
+    }
+  }
+
+  /* ------------------------------------------------------------- прогресс */
+  function renderProgress() {
+    var host = els.progress;
+    if (!host) return;
+    dom.clear(host);
+    var done = state.phase === 'steps' ? state.step : HH.TOTAL_STEPS;
+    host.setAttribute('role', 'progressbar');
+    host.setAttribute('aria-valuemin', '0');
+    host.setAttribute('aria-valuemax', String(HH.TOTAL_STEPS));
+    host.setAttribute('aria-valuenow', String(done));
+    host.setAttribute('aria-label', HH.t('progressAria'));
+    host.classList.toggle('is-complete', state.phase !== 'steps');
+    for (var i = 0; i < HH.TOTAL_STEPS; i++) {
+      var tick = dom.el('span', 'progress__tick');
+      if (i < done) tick.classList.add('is-done');
+      if (i === done && state.phase === 'steps') tick.classList.add('is-current');
+      tick.setAttribute('aria-hidden', 'true');
+      host.appendChild(tick);
+    }
+    var label = dom.el('span', 'progress__label', {
+      text: state.phase === 'steps'
+        ? HH.t('stepOf', { n: Math.min(state.step + 1, HH.TOTAL_STEPS), m: HH.TOTAL_STEPS })
+        : ''
+    });
+    host.appendChild(label);
+  }
+
+  /* --------------------------------------------------------------- шаги */
+  function chips(list, options) {
+    var wrap = dom.el('div', 'chips');
+    list.forEach(function (item) {
+      var btn = dom.el('button', 'chip', { type: 'button' });
+      btn.textContent = HH.tr(item.label);
+      btn.setAttribute('data-id', item.id);
+      if (options.selected && options.selected.indexOf(item.id) >= 0) {
+        btn.classList.add('is-on');
+        btn.setAttribute('aria-pressed', 'true');
+      } else {
+        btn.setAttribute('aria-pressed', 'false');
+      }
+      btn.addEventListener('click', function () { options.onClick(item, btn); });
+      wrap.appendChild(btn);
+    });
+    return wrap;
+  }
+
+  function field(placeholderKey, value) {
+    var wrap = dom.el('label', 'field');
+    var input = dom.el('input', 'field__input', {
+      type: 'text',
+      id: 'field-' + placeholderKey,
+      name: placeholderKey,
+      'data-i18n-ph': placeholderKey,
+      autocomplete: 'off'
+    });
+    input.placeholder = HH.t(placeholderKey);
+    if (value) input.value = value;
+    wrap.appendChild(input);
+    return { wrap: wrap, input: input };
+  }
+
+  function footer(options) {
+    var bar = dom.el('div', 'widget__foot');
+    var left = dom.el('div', 'widget__left');
+    if (options.onBack) {
+      var back = dom.el('button', 'linkbtn', { type: 'button', 'aria-label': HH.t('back') });
+      back.innerHTML = dom.icon('left') + '<span>' + HH.t('back') + '</span>';
+      back.addEventListener('click', options.onBack);
+      left.appendChild(back);
+    }
+    bar.appendChild(left);
+    if (options.skip) {
+      var skip = dom.el('button', 'linkbtn', { type: 'button', text: HH.t('skip') });
+      skip.addEventListener('click', options.skip);
+      bar.appendChild(skip);
+    }
+    if (options.onNext) {
+      var next = dom.el('button', 'btn btn--primary', { type: 'button' });
+      next.innerHTML = '<span>' + (options.nextLabel || HH.t('next')) + '</span>' + dom.icon('right');
+      if (options.disabled) next.disabled = true;
+      next.addEventListener('click', options.onNext);
+      bar.appendChild(next);
+      bar.__next = next;
+    }
+    return bar;
+  }
+
+  function widgetShell(node) {
+    var wrap = dom.el('div', 'widget');
+    renderProgress();
+    wrap.appendChild(node);
+    dom.clear(els.step);
+    els.step.appendChild(wrap);
+    scrollToNode(wrap);
+    return wrap;
+  }
+
+  function goStep(index) {
+    state.step = index;
+    state.phase = 'steps';
+    renderProgress();
+    if (!state.asked[index]) {
+      state.asked[index] = true;
+      var q = QUESTIONS[index];
+      push({ from: 'bot', type: 'question', text: HH.T[q.text], sub: q.sub ? HH.T[q.sub] : null });
+    }
+    renderWidget();
+    if (HH.fx) HH.fx.onStep(index);
+  }
+
+  function nextFrom(stepKey, userText) {
+    if (userText !== null && userText !== undefined) push({ from: 'user', text: userText });
+    if (state.step >= HH.TOTAL_STEPS - 1) {
+      startGeneration();
+    } else {
+      goStep(state.step + 1);
+    }
+  }
+
+  function renderWidget() {
+    var step = state.step;
+    var wrap = widgetShell(dom.el('div', 'widget__body'));
+
+    if (step === 0) {
+      var selected = state.answers.who;
+      var chipsWrap = chips(holiday.who, {
+        selected: selected ? [selected] : [],
+        onClick: function (item, btn) {
+          state.answers.who = item.id;
+          dom.qsa('.chip', chipsWrap).forEach(function (chip) {
+            var on = chip.getAttribute('data-id') === item.id;
+            chip.classList.toggle('is-on', on);
+            chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+          if (bar.__next) bar.__next.disabled = false;
+        }
+      });
+      wrap.appendChild(chipsWrap);
+
+      var nameField = field('namePlaceholder', state.answers.name);
+      nameField.input.addEventListener('input', function () {
+        state.answers.name = nameField.input.value.trim();
+      });
+      nameField.input.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') { event.preventDefault(); finish(); }
+      });
+      wrap.appendChild(nameField.wrap);
+
+      var bar = footer({
+        disabled: !state.answers.who,
+        onNext: finish,
+        onBack: step > 0 ? back : null
+      });
+
+      function finish() {
+        if (!state.answers.who) {
+          if (bar.__next) bar.__next.disabled = true;
+          return;
+        }
+        var option = whoOption(state.answers.who);
+        nextFrom('who', option ? option.label : null);
+      }
+
+      wrap.appendChild(bar);
+      return;
+    }
+
+    if (step === 1) {
+      var ageChips = chips(HH.AGES, {
+        selected: state.answers.age ? [state.answers.age] : [],
+        onClick: function (item, btn) {
+          state.answers.age = item.id;
+          dom.qsa('.chip', ageChips).forEach(function (chip) {
+            var on = chip.getAttribute('data-id') === item.id;
+            chip.classList.toggle('is-on', on);
+            chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+          push({ from: 'user', text: item.label });
+          setTimeout(function () { nextFrom('age', null); }, reduceMotion ? 0 : 180);
+        }
+      });
+      wrap.appendChild(ageChips);
+      wrap.appendChild(footer({ onBack: back }));
+      return;
+    }
+
+    if (step === 2) {
+      var max = 4;
+      var chipWrap = dom.el('div', 'chips');
+      HH.TAG_IDS.forEach(function (tagId) {
+        var btn = dom.el('button', 'chip chip--small', { type: 'button' });
+        btn.textContent = HH.tr(HH.TAGS[tagId]);
+        btn.setAttribute('data-id', tagId);
+        var on = state.answers.interests.indexOf(tagId) >= 0;
+        btn.classList.toggle('is-on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.addEventListener('click', function () {
+          var idx = state.answers.interests.indexOf(tagId);
+          if (idx >= 0) {
+            state.answers.interests.splice(idx, 1);
+            btn.classList.remove('is-on');
+            btn.setAttribute('aria-pressed', 'false');
+          } else {
+            if (state.answers.interests.length >= max) {
+              HH.toast(HH.t('interestsHint'));
+              return;
+            }
+            state.answers.interests.push(tagId);
+            btn.classList.add('is-on');
+            btn.setAttribute('aria-pressed', 'true');
+          }
+          if (bar.__next) bar.__next.disabled = false;
+        });
+        chipWrap.appendChild(btn);
+      });
+      wrap.appendChild(chipWrap);
+
+      var custom = field('interestsCustom', state.answers.customInterest);
+      custom.input.addEventListener('input', function () {
+        state.answers.customInterest = custom.input.value.trim();
+        if (bar.__next) bar.__next.disabled = false;
+      });
+      custom.input.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') { event.preventDefault(); done(); }
+      });
+      wrap.appendChild(custom.wrap);
+
+      var bar = footer({ onNext: done, onBack: back });
+
+      function done() {
+        var parts = state.answers.interests.map(function (id) { return HH.tr(HH.TAGS[id]); });
+        if (state.answers.customInterest) parts.push(state.answers.customInterest);
+        nextFrom('interests', { ru: parts.join(', '), en: parts.join(', ') });
+      }
+
+      wrap.appendChild(bar);
+      return;
+    }
+
+    if (step === 3) {
+      var budgetWrap = dom.el('div', 'budget');
+      HH.BUDGETS.forEach(function (band) {
+        var card = dom.el('button', 'budget__card', { type: 'button' });
+        card.setAttribute('data-id', String(band.id));
+        card.setAttribute('aria-pressed', state.answers.budget === band.id ? 'true' : 'false');
+        if (state.answers.budget === band.id) card.classList.add('is-on');
+        card.innerHTML = '<span class="budget__label">' + HH.tr(band.label) + '</span>';
+        card.addEventListener('click', function () {
+          state.answers.budget = band.id;
+          dom.qsa('.budget__card', budgetWrap).forEach(function (node) {
+            var on = Number(node.getAttribute('data-id')) === band.id;
+            node.classList.toggle('is-on', on);
+            node.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+          push({ from: 'user', text: band.label });
+          setTimeout(function () { nextFrom('budget', null); }, reduceMotion ? 0 : 180);
+        });
+        budgetWrap.appendChild(card);
+      });
+      wrap.appendChild(budgetWrap);
+      wrap.appendChild(footer({ onBack: back }));
+      return;
+    }
+
+    /* шаг 4: что важно + свободные заметки */
+    var vibeWrap = chips(HH.VIBES, {
+      selected: state.answers.vibes,
+      onClick: function (item) {
+        var idx = state.answers.vibes.indexOf(item.id);
+        var node = dom.qsa('.chip', vibeWrap).filter(function (chip) {
+          return chip.getAttribute('data-id') === item.id;
+        })[0];
+        if (idx >= 0) {
+          state.answers.vibes.splice(idx, 1);
+          node.classList.remove('is-on');
+          node.setAttribute('aria-pressed', 'false');
+        } else {
+          if (state.answers.vibes.length >= 2) {
+            HH.toast(HH.t('vibeHint'));
+            return;
+          }
+          state.answers.vibes.push(item.id);
+          node.classList.add('is-on');
+          node.setAttribute('aria-pressed', 'true');
+        }
+      }
+    });
+    wrap.appendChild(vibeWrap);
+
+    var notes = dom.el('label', 'field');
+    var textarea = dom.el('textarea', 'field__input field__input--area', {
+      rows: '2',
+      id: 'field-notes',
+      name: 'notes',
+      'data-i18n-ph': 'notesPlaceholder'
+    });
+    textarea.placeholder = HH.t('notesPlaceholder');
+    textarea.value = state.answers.notes || '';
+    textarea.addEventListener('input', function () { state.answers.notes = textarea.value.trim(); });
+    notes.appendChild(textarea);
+    wrap.appendChild(notes);
+
+    wrap.appendChild(footer({
+      onBack: back,
+      onNext: function () {
+        var labels = state.answers.vibes.map(function (id) {
+          return HH.tr(HH.VIBE_BY_ID[id].label);
+        });
+        var text = labels.join(', ') || HH.t('skip');
+        if (state.answers.notes) text += ' — ' + state.answers.notes;
+        nextFrom('vibe', { ru: text, en: text });
+      }
+    }));
+  }
+
+  function back() {
+    if (state.busy) return;
+    state.step = Math.max(0, state.step - 1);
+    var cut = state.questionIndex[state.step + 1];
+    if (typeof cut === 'number') truncateLogTo(cut);
+    renderWidget();
+    renderProgress();
+    if (HH.fx) HH.fx.onStep(state.step);
+  }
+
+  /* ---------------------------------------------------------- генерация */
+  function thinkingNode() {
+    var wrap = dom.el('div', 'msg msg--bot msg--thinking');
+    var bubble = dom.el('div', 'msg__bubble');
+    var dots = dom.el('span', 'thinking');
+    for (var i = 0; i < 3; i++) dots.appendChild(dom.el('span', 'thinking__dot'));
+    var label = dom.el('span', 'thinking__label');
+    bubble.appendChild(label);
+    bubble.appendChild(dots);
+    wrap.appendChild(bubble);
+    return { node: wrap, label: label };
+  }
+
+  function startGeneration() {
+    if (state.busy) return;
+    state.busy = true;
+    state.phase = 'thinking';
+    state.questionIndex.next = state.log.length;
+    dom.clear(els.step);
+    renderProgress();
+    var fresh = thinkingNode();
+    els.log.appendChild(fresh.node);
+    scrollToNode(fresh.node);
+    if (HH.fx) HH.fx.onThinkStart();
+
+    var phrases = [HH.t('thinking'), HH.t('thinking1'), HH.t('thinking2'), HH.t('thinking3')];
+    var phraseIndex = 0;
+    fresh.label.textContent = HH.ai.quota().source === 'demo' ? phrases[0] : HH.t('thinkingApi');
+    var interval = setInterval(function () {
+      phraseIndex = (phraseIndex + 1) % phrases.length;
+      fresh.label.textContent = phrases[phraseIndex];
+    }, 1500);
+
+    var mode = HH.ai.settings().mode;
+    var source = 'demo';
+    var quota = HH.ai.quota();
+
+    function finish() {
+      clearInterval(interval);
+      if (fresh.node.parentNode) fresh.node.parentNode.removeChild(fresh.node);
+      state.busy = false;
+      if (HH.fx) HH.fx.onThinkEnd();
+    }
+
+    function showDemo(reason) {
+      var demo = HH.demo.draw(state.answers, holiday.id, state.seed);
+      state.ideas = demo.ideas;
+      state.ideasLang = null;
+      state.ideasLogIndex = state.log.length;
+      setTimeout(function () {
+        finish();
+        if (reason) push({ from: 'bot', text: null, fn: reason });
+        showResults('demo');
+      }, reduceMotion ? 120 : 850);
+    }
+
+    if (mode === 'demo' || quota.source === 'demo') {
+      showDemo(null);
+      return;
+    }
+
+    if (quota.source === 'key' && quota.remaining <= 0) {
+      showDemo(function () { return HH.t('quotaExhausted'); });
+      return;
+    }
+
+    /* Небольшая задержка, чтобы тема успела отыграть «думает». */
+    var started = Date.now();
+    HH.ai.ideas(state.answers, holiday.id).then(function (result) {
+      var wait = Math.max(0, 700 - (Date.now() - started));
+      setTimeout(function () {
+        finish();
+        state.ideas = result.ideas;
+        state.ideasLang = result.lang;
+        state.ideasIntro = result.intro || '';
+        state.ideasSource = 'api';
+        state.ideasLogIndex = state.log.length;
+        if (result.intro) {
+          push({ from: 'bot', text: result.intro });
+        }
+        showResults('api');
+      }, wait);
+    }).catch(function (error) {
+      var kind = error && error.kind;
+      var message;
+      if (kind === 'limit') message = function () { return HH.t('quotaExhausted'); };
+      else if (kind === 'nokey') message = function () { return HH.t('errNoKey'); };
+      else if (kind === 'parse') message = function () { return HH.t('errParse'); };
+      else if (kind === 'network' || kind === 'timeout') message = function () { return HH.t('errNetwork'); };
+      else message = function () { return HH.t('errApi', { msg: (error && error.message) || '' }); };
+
+      finish();
+      HH.ai.probe(true).then(function () { renderQuota(); });
+      var demo = HH.demo.draw(state.answers, holiday.id, state.seed);
+      state.ideas = demo.ideas;
+      state.ideasLang = null;
+      state.ideasSource = 'demo';
+      state.ideasLogIndex = state.log.length;
+      push({ from: 'bot', text: null, fn: message });
+      showResults('demo');
+    });
+  }
+
+  function summaryNode(isDemo) {
+    var who = whoOption(state.answers.who);
+    var age = ageOption(state.answers.age);
+    var budget = HH.BUDGET_LABEL(state.answers.budget);
+    var key = state.answers.name ? 'resultsSummaryNamed' : 'resultsSummary';
+    return HH.t(key, {
+      name: state.answers.name,
+      who: who ? HH.tr(who.label) : '—',
+      ages: age ? HH.tr(age.label) : '—',
+      budget: budget || '—'
+    });
+  }
+
+  function showResults(source) {
+    state.phase = 'results';
+    renderProgress();
+    push({
+      from: 'bot',
+      type: 'ideas',
+      fn: function () { return summaryNode(source === 'demo'); }
+    });
+    if (state.ideasLang && state.ideasLang !== HH.lang()) {
+      push({ from: 'bot', text: HH.T.ideasLangNote });
+    }
+    renderFollowup();
+    if (HH.fx) HH.fx.onResults();
+  }
+
+  function renderIdeasInto(host) {
+    var ideas = state.ideas || [];
+    if (!ideas.length) {
+      var empty = dom.el('p', 'ideas__empty', { text: HH.t('resultsEmpty') });
+      host.appendChild(empty);
+      return;
+    }
+    var summary = state.phase === 'results' || state.ideas ? null : null;
+    if (state.phase === 'results') {
+      var intro = dom.el('p', 'ideas__intro');
+      intro.textContent = HH.t(state.answers.name ? 'resultsSummaryNamed' : 'resultsSummary', {
+        name: state.answers.name,
+        who: whoLabel(),
+        ages: ageLabel(),
+        budget: HH.BUDGET_LABEL(state.answers.budget) || '—'
+      });
+      host.appendChild(intro);
+    }
+    var list = dom.el('div', 'ideas');
+    ideas.forEach(function (idea, index) {
+      list.appendChild(ideaCard(idea, index));
+    });
+    host.appendChild(list);
+
+    var actions = dom.el('div', 'ideas__actions');
+    var again = dom.el('button', 'btn btn--ghost', { type: 'button' });
+    again.innerHTML = dom.icon('spark') + '<span>' + HH.t('regenerate') + '</span>';
+    again.addEventListener('click', regenerate);
+    var copy = dom.el('button', 'btn btn--ghost', { type: 'button' });
+    copy.innerHTML = dom.icon('copy') + '<span>' + HH.t('copyAll') + '</span>';
+    copy.addEventListener('click', copyAll);
+    var restart = dom.el('button', 'linkbtn', { type: 'button', text: HH.t('startOver') });
+    restart.addEventListener('click', function () { reset(); });
+    actions.appendChild(again);
+    actions.appendChild(copy);
+    actions.appendChild(restart);
+    host.appendChild(actions);
+  }
+
+  function whoLabel() {
+    var who = whoOption(state.answers.who);
+    return who ? HH.tr(who.label) : '—';
+  }
+
+  function ageLabel() {
+    var age = ageOption(state.answers.age);
+    return age ? HH.tr(age.label) : '—';
+  }
+
+  function ideaCard(idea, index) {
+    var card = dom.el('article', 'idea');
+    card.style.setProperty('--i', String(index));
+    card.dataset.stamp = HH.t('stamped');
+    var head = dom.el('div', 'idea__head');
+    var title = dom.el('h3', 'idea__title', { text: HH.tr(idea.t) });
+    head.appendChild(title);
+
+    var meta = dom.el('div', 'idea__meta');
+    meta.appendChild(dom.el('span', 'idea__kind', { text: HH.tr(HH.KINDS[idea.kind] || HH.KINDS.thing) }));
+    meta.appendChild(dom.el('span', 'idea__price', {
+      text: idea.priceText || HH.BUDGET_LABEL(idea.b) || ''
+    }));
+    head.appendChild(meta);
+    card.appendChild(head);
+
+    var why = dom.el('p', 'idea__why', { text: HH.tr(idea.why || idea.d) });
+    card.appendChild(why);
+
+    if (idea.tip) {
+      var details = dom.el('details', 'idea__tip');
+      var summary = dom.el('summary', 'idea__tip-summary', { text: HH.t('tipLabel') });
+      var tipText = dom.el('p', 'idea__tip-text', { text: HH.tr(idea.tip) });
+      details.appendChild(summary);
+      details.appendChild(tipText);
+      card.appendChild(details);
+    }
+
+    var actions = dom.el('div', 'idea__actions');
+    var save = dom.el('button', 'linkbtn idea__save', { type: 'button' });
+    var saved = HH.saved.has(idea, holiday.id);
+    card.classList.toggle('is-saved', saved);
+    save.innerHTML = dom.icon(saved ? 'check' : 'bookmark') +
+      '<span>' + HH.t(saved ? 'savedIdea' : 'saveIdea') + '</span>';
+    save.setAttribute('aria-pressed', saved ? 'true' : 'false');
+    save.classList.toggle('is-on', saved);
+    save.addEventListener('click', function () {
+      var on = HH.saved.toggle(idea, holiday.id);
+      card.classList.toggle('is-saved', on);
+      save.innerHTML = dom.icon(on ? 'check' : 'bookmark') +
+        '<span>' + HH.t(on ? 'savedIdea' : 'saveIdea') + '</span>';
+      save.setAttribute('aria-pressed', on ? 'true' : 'false');
+      save.classList.toggle('is-on', on);
+    });
+    actions.appendChild(save);
+    card.appendChild(actions);
+    return card;
+  }
+
+  function regenerate() {
+    if (state.busy) return;
+    state.busy = true;
+    state.seed += 1;
+    if (typeof state.ideasLogIndex === 'number') {
+      truncateLogTo(state.ideasLogIndex);
+    }
+    var node = thinkingNode();
+    node.label.textContent = HH.t('thinking');
+    els.log.appendChild(node.node);
+    scrollToNode(node.node);
+    if (HH.fx) HH.fx.onThinkStart();
+    var mode = HH.ai.settings().mode;
+    var quota = HH.ai.quota();
+    var useApi = mode !== 'demo' && quota.source !== 'demo' && quota.remaining > 0;
+
+    var run = useApi
+      ? HH.ai.ideas(state.answers, holiday.id)
+      : new Promise(function (resolve) {
+          setTimeout(function () { resolve(null); }, reduceMotion ? 80 : 650);
+        });
+
+    run.then(function (result) {
+      if (node.node.parentNode) node.node.parentNode.removeChild(node.node);
+      state.busy = false;
+      if (HH.fx) HH.fx.onThinkEnd();
+      if (result) {
+        state.ideas = result.ideas;
+        state.ideasLang = result.lang;
+        if (result.intro) push({ from: 'bot', text: result.intro });
+      } else {
+        var demo = HH.demo.draw(state.answers, holiday.id, state.seed);
+        state.ideas = demo.ideas;
+        state.ideasLang = null;
+      }
+      state.ideasLogIndex = state.log.length;
+      showResults(result ? 'api' : 'demo');
+    }).catch(function () {
+      if (node.node.parentNode) node.node.parentNode.removeChild(node.node);
+      state.busy = false;
+      if (HH.fx) HH.fx.onThinkEnd();
+      var demo = HH.demo.draw(state.answers, holiday.id, state.seed);
+      state.ideas = demo.ideas;
+      state.ideasLang = null;
+      state.ideasLogIndex = state.log.length;
+      push({ from: 'bot', text: null, fn: function () { return HH.t('errApi', { msg: '' }); } });
+      showResults('demo');
+    });
+  }
+
+  function copyAll() {
+    var lines = [HH.tr(holiday.name) + ' — ' + HH.t('savedTitle')];
+    (state.ideas || []).forEach(function (idea) {
+      lines.push('');
+      lines.push(HH.ideaToText(idea));
+    });
+    HH.copy(lines.join('\n')).then(function () {
+      HH.toast(HH.t('copied'));
+    });
+  }
+
+  /* --------------------------------------------------------- вопросы по идеям */
+  function renderFollowup() {
+    if (!els.followup) return;
+    els.followup.hidden = false;
+    els.followupChips.innerHTML = '';
+    ['followupChip1', 'followupChip2', 'followupChip3', 'followupChip4'].forEach(function (key) {
+      var chip = dom.el('button', 'chip chip--small', { type: 'button', text: HH.t(key) });
+      chip.addEventListener('click', function () {
+        els.followupInput.value = HH.t(key);
+        sendFollowup(HH.t(key));
+      });
+      els.followupChips.appendChild(chip);
+    });
+  }
+
+  function localAnswer(question) {
+    var text = String(question || '').toLowerCase();
+    var ideas = state.ideas || [];
+    if (!ideas.length) return HH.t('resultsEmpty');
+    var cheapest = ideas.slice().sort(function (a, b) { return (a.b || 0) - (b.b || 0); })[0];
+    var ru = HH.lang() === 'ru';
+
+    if (/дешев|дешёв|недорог|бюджетн|cheap|budget|less expensive|lower price/.test(text)) {
+      return ru
+        ? 'Самый недорогой вариант в подборке — «' + HH.tr(cheapest.t) + '» (' +
+          (cheapest.priceText || HH.BUDGET_LABEL(cheapest.b)) + '). Начните с него, а остальные идеи оставьте как запасные.'
+        : 'The cheapest idea here is “' + HH.tr(cheapest.t) + '” (' +
+          (cheapest.priceText || HH.BUDGET_LABEL(cheapest.b)) + '). Start with that one and keep the rest as backups.';
+    }
+    if (/где|купить|магазин|where|shop|buy|store/.test(text)) {
+      return ru
+        ? 'Вещи удобнее искать на маркетплейсах и в профильных магазинах, впечатления — на площадках подарочных сертификатов и у самих студий, самоделки — в магазинах для творчества. В режиме DeepSeek я могу подсказать точнее по конкретной идее.'
+        : 'Things are easiest to find on marketplaces and specialist shops; experiences through gift platforms or the studios directly; handmade supplies in craft stores. In DeepSeek mode I can be more specific about a single idea.';
+    }
+    if (/не зайд|не понрав|не подойд|не понравится|flop|wrong|doesn’t fit|doesn't fit/.test(text)) {
+      return ru
+        ? 'Если сомневаетесь — не берите самую дорогую идею: начните с впечатления или вещи-ритуала, которые легко использовать. И нажмите «Другие идеи» — подберу другой набор. Главное, не дарите то, что человек уже купил себе сам.'
+        : 'If in doubt, skip the priciest option: start with an experience or a small ritual item that is easy to use. And hit “Different ideas” for another set. Most importantly, don’t give what they already bought themselves.';
+    }
+    if (/ещё|еще|другой|другие|another|more|other idea/.test(text)) {
+      var used = ideas.map(function (idea) { return HH.tr(idea.t); });
+      var pool = (window.HH_IDEAS || []).filter(function (idea) {
+        return idea.h.indexOf(holiday.id) >= 0 && used.indexOf(HH.tr(idea.t)) < 0;
+      });
+      if (!pool.length) return HH.t('resultsEmpty');
+      var extra = pool[Math.floor(Math.random() * pool.length)];
+      return ru
+        ? 'Ещё один вариант: «' + HH.tr(extra.t) + '» (' + HH.BUDGET_LABEL(extra.b) + '). ' +
+          HH.tr(extra.d) + ' ' + HH.t('tipLabel') + ': ' + HH.tr(extra.tip)
+        : 'One more idea: “' + HH.tr(extra.t) + '” (' + HH.BUDGET_LABEL(extra.b) + '). ' +
+          HH.tr(extra.d) + ' ' + HH.t('tipLabel') + ': ' + HH.tr(extra.tip);
+    }
+    return HH.t('followupDemoNote');
+  }
+
+  function sendFollowup(question) {
+    if (state.busy) return;
+    var text = String(question || '').trim();
+    if (!text) return;
+    push({ from: 'user', raw: text });
+    els.followupInput.value = '';
+    var quota = HH.ai.quota();
+    var canApi = HH.ai.settings().mode !== 'demo' && quota.source !== 'demo' && quota.remaining > 0;
+
+    if (!canApi) {
+      setTimeout(function () {
+        push({ from: 'bot', text: null, fn: function () { return localAnswer(text); } });
+      }, reduceMotion ? 60 : 450);
+      return;
+    }
+
+    state.busy = true;
+    var node = thinkingNode();
+    node.label.textContent = HH.t('thinkingApi');
+    els.log.appendChild(node.node);
+    scrollToNode(node.node);
+
+    HH.ai.followup({
+      holidayId: holiday.id,
+      ideas: state.ideas || [],
+      question: text
+    }).then(function (answer) {
+      if (node.node.parentNode) node.node.parentNode.removeChild(node.node);
+      state.busy = false;
+      push({ from: 'bot', text: answer || localAnswer(text) });
+    }).catch(function () {
+      if (node.node.parentNode) node.node.parentNode.removeChild(node.node);
+      state.busy = false;
+      if (HH.ai.quota().source === 'server') HH.ai.probe(true).then(renderQuota);
+      push({ from: 'bot', text: null, fn: function () { return localAnswer(text); } });
+    });
+  }
+
+  /* ------------------------------------------------------------ служебное */
+  function renderQuota() {
+    if (!els.quota) return;
+    var quota = HH.ai.quota();
+    els.quota.hidden = quota.source === 'demo';
+    if (quota.source === 'demo') { els.quota.textContent = ''; return; }
+    els.quota.textContent = quota.remaining > 0
+      ? HH.t('quotaShort', { n: quota.remaining, m: quota.limit })
+      : HH.t('quotaNone', { m: quota.limit });
+    els.quota.classList.toggle('is-empty', quota.remaining <= 0);
+  }
+
+  function bindFollowup() {
+    if (!els.followup) return;
+    els.followupInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        sendFollowup(els.followupInput.value);
+      }
+    });
+    els.followupSubmit.addEventListener('click', function () {
+      sendFollowup(els.followupInput.value);
+    });
+  }
+
+  function reset() {
+    state = {
+      step: 0,
+      phase: 'steps',
+      answers: emptyAnswers(),
+      log: [],
+      nodes: [],
+      asked: {},
+      questionIndex: {},
+      ideas: null,
+      ideasLang: null,
+      ideasSource: null,
+      ideasLogIndex: 0,
+      seed: Math.floor(Date.now() % 9973),
+      busy: false
+    };
+    dom.clear(els.log);
+    if (els.followup) els.followup.hidden = true;
+    push({ from: 'bot', text: null, key: 'intro', fn: function () { return HH.tr(holiday.intro); } });
+    state.questionIndex[0] = state.log.length;
+    goStep(0);
+    renderQuota();
+  }
+
+  function relocalize() {
+    if (!state) return;
+    var phase = state.phase;
+    var step = state.step;
+    var previousLog = state.log.slice();
+    dom.clear(els.log);
+    state.nodes = [];
+    previousLog.forEach(function (entry) {
+      if (entry.type === 'ideas') {
+        if (state.ideas) {
+          els.log.appendChild(messageNode(entry));
+          state.nodes.push(els.log.lastChild);
+        }
+      } else {
+        els.log.appendChild(messageNode(entry));
+        state.nodes.push(els.log.lastChild);
+      }
+    });
+    if (els.followup && !els.followup.hidden) {
+      dom.qsa('.chip', els.followupChips).forEach(function (chip, index) { });
+      renderFollowup();
+    }
+    if (phase === 'steps') renderWidget();
+    else if (phase === 'results') {
+      var followupLabel = dom.qs('.followup__label');
+      if (followupLabel) followupLabel.textContent = HH.t('followupTitle');
+      if (els.followupInput) els.followupInput.placeholder = HH.t('followupPlaceholder');
+    }
+    renderQuota();
+  }
+
+  function refreshMode() {
+    HH.ai.probe(true).then(function () {
+      renderQuota();
+      if (state && state.phase === 'results' && state.ideasSource === 'demo') {
+        /* даём шанс пересобрать подборку на сервере без повторного прохода */
+        renderFollowup();
+      }
+    });
+  }
+
+  var chat = {
+    init: function (holidayId) {
+      dom = HH.dom;
+      holiday = HH.HOLIDAYS[holidayId] || HH.HOLIDAYS.newyear;
+      els.log = dom.qs('#log');
+      els.step = dom.qs('#step');
+      els.progress = dom.qs('#progress');
+      els.quota = dom.qs('#aiQuota');
+      els.followup = dom.qs('#followup');
+      els.followupChips = dom.qs('#followupChips');
+      els.followupInput = dom.qs('#followupInput');
+      els.followupSubmit = dom.qs('#followupSubmit');
+      bindFollowup();
+      document.addEventListener('hh:quota-changed', renderQuota);
+      HH.ai.probe(false).then(function () {
+        renderQuota();
+        if (HH.applyI18n) { /* статические подписи уже применены */ }
+      });
+      reset();
+    },
+    relocalize: relocalize,
+    refreshMode: refreshMode
+  };
+
+  HH.chat = chat;
+})(window.HH);
