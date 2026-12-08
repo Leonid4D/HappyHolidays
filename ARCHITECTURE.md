@@ -18,6 +18,22 @@
 тестов и подготовки `dist/` к деплою. Сайт должен работать и с `file://`,
 и с обоих хостингов.
 
+```mermaid
+flowchart LR
+  U[Браузер] --> P[HTML-страницы]
+  P --> D[data.js: i18n, справочники, праздники]
+  P --> C[chat.js: пять шагов]
+  C -->|демо| E[engine.js: подбор по базе]
+  C -->|ИИ| A[deepseek.js: клиент]
+  A -->|POST /api/chat| F[Netlify function chat.js]
+  F -->|ключ из env| DS[(DeepSeek API)]
+  F --> BL[(Netlify Blobs: квоты, кэш)]
+  F -->|5xx / таймаут| TG[Telegram-алерты]
+  A -->|события| T[track.js]
+  T --> BL2[(Blobs: статистика)]
+  P -->|сохранение| LS[(localStorage hh.*)]
+```
+
 ## 1. Где живёт
 
 | Что | Значение |
@@ -301,6 +317,15 @@ git push main
                 netlify deploy --dir dist --json  ← черновой
                 POST …/deploys/{id}/restore       ← публикация в production
 GitHub Pages  отдельно: репозиторий как есть, .nojekyll, без сборки
+```
+
+```mermaid
+flowchart LR
+  G[git push main] --> CI[CI: check + test]
+  G --> DP[Deploy: build-dist]
+  DP --> DRAFT[черновой деплой]
+  DRAFT -->|POST restore| PROD[production Netlify]
+  G --> GP[GitHub Pages: как есть]
 ```
 
 - `scripts/build-dist.mjs` кладёт в `dist/` **все `*.html` из корня**
