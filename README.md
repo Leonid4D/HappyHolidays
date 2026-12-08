@@ -9,17 +9,23 @@
 ## Что внутри
 
 ```
-index.html                 главная: коридор мастерской и три двери
+index.html                 главная: коридор мастерской и шесть дверей
 novy-god.html              Новый год: морозное окно в ночь
 den-rozhdeniya.html        День рождения: бумажный праздник, торт со свечами
 23-fevralya.html           23 февраля: мастерская, бирки, чертёж
+halloween.html             Хэллоуин: ночь, туман, тыква-фонарь
+8-marta.html               8 марта: гербарий, мимоза, весенняя бумага
+den-materi.html            День матери: лён, стежки, открытка
 assets/css/                base.css + тема каждого праздника + локальные шрифты
 assets/js/                 данные, движок подбора, клиент ИИ, чат, эффекты
 assets/fonts/              woff2 с кириллицей (Unbounded, Yeseva One, Golos Text,
-                           Wix Madefor Display, Tektur, Caveat, JetBrains Mono)
+                           Wix Madefor Display, Tektur, Caveat, JetBrains Mono,
+                           Forum, Alegreya, Bitter, Marck Script)
 assets/js/ideas-data.js    база из 156 идей (ru/en)
+assets/js/ideas-extra.js   ещё 135 идей для трёх новых праздников
 netlify/functions/chat.js  serverless-прокси к DeepSeek: ключ живёт в переменной окружения
 netlify.toml               настройки Netlify
+ARCHITECTURE.md            карта архитектуры: файлы, потоки, лимиты, деплой, грабли
 ```
 
 ## Запуск локально
